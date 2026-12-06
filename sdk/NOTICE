@@ -1,0 +1,10 @@
+Pandora Qwen3-1.7B Demo
+Copyright (c) APLUX.
+
+This distribution includes:
+- Qwen3-1.7B adaptations based on Qwen/Qwen3-1.7B (Apache-2.0; see LICENSES/Apache-2.0.txt)
+- Qualcomm QNN Runtime libraries (see lib/qnn248/QNN_NOTICE.txt)
+- pandora-runtime and pandora-openai wheels (Apache-2.0; see LICENSES/Apache-2.0.txt)
+- OpenSSL (statically linked; Apache-2.0; see LICENSES/Apache-2.0.txt)
+- nlohmann/json, Copyright (c) 2013-2025 Niels Lohmann (MIT; see LICENSES/MIT-nlohmann-json.txt)
+- Hugging Face tokenizers / tokenizers-cpp (Apache-2.0; see LICENSES/Apache-2.0.txt)

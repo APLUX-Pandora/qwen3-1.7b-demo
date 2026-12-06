@@ -1,0 +1,141 @@
+# Python API
+
+`pandora_qwen3_1_7b` · On-device Qwen3-1.7B language model SDK for Qualcomm NPU.
+
+## Quick start
+
+```python
+from pandora_qwen3_1_7b import LanguageModel
+
+with LanguageModel.from_pretrained("models") as model:
+    result = model.generate(
+        [{"role": "user", "content": "Hello!"}],
+        do_sample=True,
+        temperature=0.7,
+        top_p=0.8,
+        top_k=20,
+    )
+    print(result.text)
+```
+
+## API overview
+
+| Name | Signature | Returns | Purpose |
+| --- | --- | --- | --- |
+| `LanguageModel.from_pretrained` | `(model_dir, *, runtime=None, max_concurrency=1)` | `LanguageModel` | Load a model folder |
+| `capabilities` | property | `dict[str, Any]` | Read-only model capabilities and defaults |
+| `max_concurrency` | property | `int` | Configured maximum concurrent requests |
+| `count_tokens` | `(messages, *, thinking=False, return_audio=False, past_key_values=None, max_new_tokens=None)` | `TokenCount` | Measure prompt tokens and context fit |
+| `generate` | `(messages, *, max_new_tokens=None, do_sample=None, temperature=None, top_p=None, top_k=None, repetition_penalty=None, presence_penalty=None, frequency_penalty=None, seed=None, thinking=False, return_audio=False, past_key_values=None)` | `GenerationResult` | Run blocking text generation |
+| `generate_stream` | `(messages, *, ...)` | context manager of `GenerationUpdate` | Stream incremental text and thinking deltas |
+| `close` | `()` | `None` | Release the model; safe to call twice |
+| `DynamicCache` | `()` | `DynamicCache` | Cross-turn KV cache (`query`, `reset`, `save`, `load`, `rebuild`, `close`) |
+
+See [Runtime](RUNTIME_API.md) for `Runtime`, `CpuOptions`, and `QnnOptions`.
+
+## Parameters
+
+### `generate` and `generate_stream`
+
+| Parameter | Type | Default | Range / unit | Meaning |
+| --- | --- | --- | --- | --- |
+| `messages` | `Sequence[Mapping]` | required | non-empty list | Chat messages (`system`, `user`, `assistant`) |
+| `max_new_tokens` | `int \| None` | `None` | `>= 1` or `None` | Output token cap; `None` runs up to context window |
+| `do_sample` | `bool \| None` | `False` | bool | `False` uses greedy decoding; `True` enables sampling |
+| `temperature` | `float \| None` | `1.0` | `> 0` | Sampling temperature; requires `do_sample=True` |
+| `top_p` | `float \| None` | `1.0` | `(0, 1]` | Nucleus sampling threshold; requires `do_sample=True` |
+| `top_k` | `int \| None` | `0` | `>= 0` | Top-k filter (`0` disables); requires `do_sample=True` |
+| `repetition_penalty` | `float \| None` | `1.0` | `> 0` | Multiplicative repetition penalty (`1.0` disables) |
+| `presence_penalty` | `float \| None` | `0.0` | `[-2.0, 2.0]` | Additive presence penalty |
+| `frequency_penalty` | `float \| None` | `0.0` | `[-2.0, 2.0]` | Additive frequency penalty |
+| `seed` | `int \| None` | `42` | `>= 0` | RNG seed for reproducible sampling |
+| `thinking` | `bool` | `False` | bool | Enable Qwen3 reasoning mode |
+| `return_audio` | `bool` | `False` | `False` only | Audio output is unsupported; `True` raises `UnsupportedFeatureError` |
+| `past_key_values` | `DynamicCache \| None` | `None` | `DynamicCache` | Reuse KV cache across turns |
+
+Recommended sampling presets:
+- Non-thinking: `do_sample=True, temperature=0.7, top_p=0.8, top_k=20`
+- Thinking: `thinking=True, do_sample=True, temperature=0.6, top_p=0.95, top_k=20`
+
+Default system prompt is `"You are a helpful assistant."` (`capabilities["default_system_prompt"]`). Pass `{"role": "system", "content": "..."}` as the first message to customize, or `content=""` for an empty system prompt.
+
+## Results and cleanup
+
+### `GenerationResult`
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `text` | `str` | Final assistant reply text |
+| `thinking` | `str` | Reasoning text when `thinking=True`, else `""` |
+| `audio` | `None` | Always `None` for text-only models |
+| `finish_reason` | `str` | `"stop"`, `"length"`, or `"cancelled"` |
+| `statistics` | `dict[str, Any]` | Token counts and timing metrics |
+
+### `GenerationUpdate`
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `delta` | `str` | New reply text chunk |
+| `thinking_delta` | `str` | New reasoning text chunk |
+| `audio_delta` | `None` | Always `None` |
+| `text` | `str` | Cumulative reply text so far |
+| `thinking` | `str` | Cumulative reasoning text so far |
+| `finish_reason` | `str \| None` | `None` while streaming; final reason on last update |
+
+### `TokenCount`
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `fits` | `bool` | Whether the prompt fits within usable context |
+| `input_tokens` | `int` | Total formatted prompt tokens |
+| `cached_tokens` | `int` | Tokens matched from `past_key_values` |
+| `new_prefill_tokens` | `int` | Tokens requiring prefill |
+| `context_capacity` | `int` | Maximum model context length |
+| `context_usable_tokens` | `int` | Usable context budget after reserving output tokens |
+| `reserved_output_tokens` | `int` | Output tokens reserved for the check |
+
+### `DynamicCache.query()`
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `turns` | `int` | Number of completed turns currently stored in the cache |
+| `system_tokens` | `int` | Token count of the rendered system prompt segment |
+| `turn_tokens` | `list[int]` | Per-turn token counts from oldest to newest (including chat template tokens); satisfies `system_tokens + sum(turn_tokens) == logical_history_tokens` |
+| `logical_history_tokens` | `int` | Total cached history tokens (`system_tokens + sum(turn_tokens)`) |
+| `context_capacity` | `int` | Maximum model context length |
+| `context_usable_tokens` | `int` | Usable context budget for conversation tokens |
+| `remaining_tokens` | `int` | Remaining usable context tokens |
+| `valid` | `bool` | Whether the cache is valid for subsequent turns (`cache.reset()` restores a valid empty cache) |
+
+### Errors
+
+| Exception | When |
+| --- | --- |
+| `InputError` | Invalid arguments, sampling parameter without `do_sample=True`, or context length exceeded |
+| `UnsupportedFeatureError` | Unsupported option such as `return_audio=True` |
+| `BusyError` | Concurrent use of the same `DynamicCache` or exceeding `max_concurrency` |
+| `ClosedError` | Calling a method on a closed model, cache, or stream |
+| `ResourceError` | Missing model files or memory allocation failure |
+| `AuthorizationError` | LMS license check failed |
+| `BackendError` | Underlying NPU / QNN execution error |
+| `InternalError` | Unexpected internal error |
+
+All exceptions inherit from `Qwen3Error` and expose `.category`.
+
+### Lifecycle
+
+Use `with` blocks or close objects in order: streams first, then `DynamicCache`, then `LanguageModel`, then any external `Runtime`. Breaking out of a `generate_stream` block cancels generation cleanly and releases the slot. `close()` is safe to call twice.
+
+```python
+with LanguageModel.from_pretrained("models") as model:
+    with model.generate_stream([{"role": "user", "content": "Count to 5."}]) as stream:
+        for update in stream:
+            print(update.delta, end="", flush=True)
+```
+
+## Advanced
+
+- **Cross-turn KV cache and context control**: inspect `cache.query()` (`system_tokens`, `turn_tokens`, `remaining_tokens`), save/load snapshots with `cache.save(path)` / `DynamicCache.load(path, model)`, or clear KV immediately with `cache.reset()` and re-seed trimmed history on the next turn.
+- **Single-instance concurrency**: open with `max_concurrency > 1` to serve concurrent requests using isolated `DynamicCache` instances.
+- **Hardware settings**: see [Runtime](RUNTIME_API.md) for CPU affinity, QNN performance mode, priority, and NPU device selection.
+- **Runnable scripts**: see the [examples](../examples/README.md).
