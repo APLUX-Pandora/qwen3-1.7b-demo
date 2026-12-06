@@ -8,8 +8,9 @@ The same server also shows the Web page.
 On the device, from the Demo root, after [Install](../README.md#1-install) and [Get the model](../README.md#2-get-the-model):
 
 ```bash
-sh openai/start.sh            # API + Web page (default)
-sh openai/start.sh --no-web   # API only
+sh openai/start.sh               # API + Web page (default)
+sh openai/start.sh --async-init  # Faster multi-shard model loading (default: off)
+sh openai/start.sh --no-web      # API only
 ```
 
 Leave it running. In a second terminal on the device, enter the Demo root, activate the environment and call it with curl:
@@ -45,6 +46,7 @@ Run them the same way as `text_chat.py`.
 | [python/conversation.py](examples/python/conversation.py) | Multi-turn; save the conversation and load it later (SDK: `kv_cache_chat.py`) |
 | [python/concurrent_chat.py](examples/python/concurrent_chat.py) | Concurrent multi-client streaming and isolated conversations (start server with `--max-concurrency 2`) |
 | [python/context_control.py](examples/python/context_control.py) | Inspect `/context` (`system_tokens`, `turn_tokens`) and call `/reset` while keeping display history |
+| [python/async_init.py](examples/python/async_init.py) | Send a request to the server started with `sh openai/start.sh --async-init` |
 | [curl/text_chat.sh](examples/curl/text_chat.sh) | Text with curl |
 
 Recommended sampling parameters:
@@ -75,7 +77,7 @@ Runnable: [conversation.py](examples/python/conversation.py) saves one and print
 
 Open the printed `https://<device-ip>:7860/?token=…` address on your computer and accept the certificate warning once.
 The page supports chat, thinking toggle, sampling controls (default recommended non-thinking values `temperature=0.7, top_p=0.8, top_k=20`), live context meter, and Reset Context (clears KV cache while preserving displayed chat history).
-`--max-tokens N` sets the longest reply on the page (default `0`, unlimited); `--max-concurrency N` sets single-instance concurrent capacity (default `1`, using `hot_slots=1` DDR cold-slot swapping).
+`--max-tokens N` sets the longest reply on the page (default `0`, unlimited); `--max-concurrency N` sets single-instance concurrent capacity (default `1`, using `hot_slots=1` DDR cold-slot swapping); `--async-init` enables asynchronous multi-shard model loading (default disabled).
 
 ## Call it from another machine
 

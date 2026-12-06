@@ -30,6 +30,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Default max output tokens for the Web UI (0 = unlimited; default: 0).",
     )
     parser.add_argument("--no-web", action="store_true", help="Disable the Web UI and serve API only.")
+    parser.add_argument(
+        "--async-init",
+        action="store_true",
+        help="Enable asynchronous multi-shard model initialization (default: disabled).",
+    )
     parser.add_argument("--store-dir", default=None, help="Directory for conversation snapshots and TLS.")
     parser.add_argument("--api-key-file", default=None, help="Path to API key file for remote HTTPS access.")
     args = parser.parse_args(argv)
@@ -70,7 +75,11 @@ def main(argv: list[str] | None = None) -> int:
             ],
         )
 
-    with LanguageModel.from_pretrained(model_dir, max_concurrency=args.max_concurrency) as model:
+    with LanguageModel.from_pretrained(
+        model_dir,
+        max_concurrency=args.max_concurrency,
+        async_init=args.async_init,
+    ) as model:
         serve(
             model,
             model_id="Qwen3-1.7B",

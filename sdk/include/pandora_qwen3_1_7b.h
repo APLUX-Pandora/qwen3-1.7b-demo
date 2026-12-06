@@ -10,9 +10,9 @@ extern "C" {
 #endif
 
 #define PANDORA_QWEN3_1_7B_VERSION_MAJOR 1
-#define PANDORA_QWEN3_1_7B_VERSION_MINOR 0
+#define PANDORA_QWEN3_1_7B_VERSION_MINOR 1
 #define PANDORA_QWEN3_1_7B_VERSION_PATCH 0
-#define PANDORA_QWEN3_1_7B_VERSION_STRING "1.0.0"
+#define PANDORA_QWEN3_1_7B_VERSION_STRING "1.1.0"
 #define PANDORA_QWEN3_1_7B_ABI_VERSION 1
 
 typedef enum pandora_qwen3_1_7b_status {
@@ -49,6 +49,18 @@ pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_model_open(
     const char* model_dir,
     pandora_runtime_t* runtime,
     int32_t max_concurrency,
+    pandora_qwen3_1_7b_model_t** out_model);
+
+/* Open a model from `model_dir` with JSON options.
+ * `runtime` may be NULL to use the default SDK runtime.
+ * `options_json` may be NULL or a JSON object with optional fields:
+ *   - "max_concurrency": positive integer (default 1)
+ *   - "async_init": boolean (default false; non-boolean returns ERR_INVALID_ARGUMENT)
+ * On failure, `*out_model` is set to NULL. */
+pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_model_open_json(
+    const char* model_dir,
+    pandora_runtime_t* runtime,
+    const char* options_json,
     pandora_qwen3_1_7b_model_t** out_model);
 
 /* Close and free a model handle. Safe to pass NULL. */

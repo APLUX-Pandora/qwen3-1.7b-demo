@@ -9,6 +9,7 @@
 | [python/kv_cache_chat.py](python/kv_cache_chat.py) | Multi-turn `DynamicCache` reuse and disk snapshot save/load |
 | [python/concurrent_chat.py](python/concurrent_chat.py) | Single-instance multi-stream concurrency (`max_concurrency=2`) with isolated caches |
 | [python/context_control.py](python/context_control.py) | Explicit KV-cache inspection (`system_tokens`, `turn_tokens`), `cache.reset()`, and history re-seeding |
+| [python/async_init.py](python/async_init.py) | Opt-in asynchronous multi-shard model loading (`async_init=True`) with load time and reply |
 
 ## Before you run
 
@@ -114,4 +115,21 @@ Before reset: {'context_capacity': 8192, 'context_usable_tokens': 8158, 'logical
 After reset: {'context_capacity': 8192, 'context_usable_tokens': 8158, 'logical_history_tokens': 0, 'remaining_tokens': 8158, 'system_tokens': 0, 'turn_tokens': [], 'turns': 0, 'valid': True}
 After reset + re-seed: Your secret number is 739.
 Final cache query: {'context_capacity': 8192, 'context_usable_tokens': 8158, 'logical_history_tokens': 75, 'remaining_tokens': 8083, 'system_tokens': 11, 'turn_tokens': [35, 29], 'turns': 2, 'valid': True}
+```
+
+### async_init.py
+
+Opt-in asynchronous multi-shard model initialization (`async_init=True`), printing the active setting, load time, and reply.
+
+```bash
+python examples/python/async_init.py
+```
+
+Sample output:
+
+```text
+async_init: True
+load_ms: 2181.0
+Asynchronous model loading allows edge applications to start processing data immediately without waiting for models to load, which improves responsiveness and efficiency. This enables real-time decision-making and reduces latency in environments with limited bandwidth or power.
+finish_reason: stop
 ```

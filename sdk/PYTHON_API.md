@@ -22,7 +22,7 @@ with LanguageModel.from_pretrained("models") as model:
 
 | Name | Signature | Returns | Purpose |
 | --- | --- | --- | --- |
-| `LanguageModel.from_pretrained` | `(model_dir, *, runtime=None, max_concurrency=1)` | `LanguageModel` | Load a model folder |
+| `LanguageModel.from_pretrained` | `(model_dir, *, runtime=None, max_concurrency=1, async_init=False)` | `LanguageModel` | Load a model folder (optional `async_init=True` accelerates multi-shard loading) |
 | `capabilities` | property | `dict[str, Any]` | Read-only model capabilities and defaults |
 | `max_concurrency` | property | `int` | Configured maximum concurrent requests |
 | `count_tokens` | `(messages, *, thinking=False, return_audio=False, past_key_values=None, max_new_tokens=None)` | `TokenCount` | Measure prompt tokens and context fit |
@@ -137,5 +137,6 @@ with LanguageModel.from_pretrained("models") as model:
 
 - **Cross-turn KV cache and context control**: inspect `cache.query()` (`system_tokens`, `turn_tokens`, `remaining_tokens`), save/load snapshots with `cache.save(path)` / `DynamicCache.load(path, model)`, or clear KV immediately with `cache.reset()` and re-seed trimmed history on the next turn.
 - **Single-instance concurrency**: open with `max_concurrency > 1` to serve concurrent requests using isolated `DynamicCache` instances.
+- **Opt-in asynchronous initialization**: pass `async_init=True` (default `False`, must be `bool`) to `LanguageModel.from_pretrained(...)` to accelerate multi-shard NPU model loading in memory; check `model.capabilities["async_init"]` for the active setting.
 - **Hardware settings**: see [Runtime](RUNTIME_API.md) for CPU affinity, QNN performance mode, priority, and NPU device selection.
 - **Runnable scripts**: see the [examples](../examples/README.md).

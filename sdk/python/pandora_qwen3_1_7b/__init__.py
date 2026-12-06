@@ -28,7 +28,7 @@ from ._native import (
 )
 from ._runtime import CpuOptions, QnnOptions, Runtime, RuntimeNativeError
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "__version__",
@@ -405,18 +405,24 @@ class LanguageModel:
         *,
         runtime: Optional[Runtime] = None,
         max_concurrency: int = 1,
+        async_init: bool = False,
     ) -> LanguageModel:
         if isinstance(max_concurrency, bool) or not isinstance(max_concurrency, int) or max_concurrency <= 0:
             raise InputError("max_concurrency must be a positive integer")
+        if not isinstance(async_init, bool):
+            raise InputError("async_init must be a bool")
         if not model_dir:
             raise InputError("model_dir must not be empty")
         rt_handle = _extract_runtime_handle(runtime)
         lib = get_lib()
         out = ctypes.c_void_p()
-        st = lib.pandora_qwen3_1_7b_model_open(
+        opts = json.dumps(
+            {"max_concurrency": max_concurrency, "async_init": async_init}
+        ).encode("utf-8")
+        st = lib.pandora_qwen3_1_7b_model_open_json(
             os.fspath(model_dir).encode("utf-8"),
             rt_handle,
-            max_concurrency,
+            opts,
             ctypes.byref(out),
         )
         raise_for_status(st, last_error(lib))

@@ -25,6 +25,8 @@ pandora_qwen3_1_7b_model_open
 
 Failed generation calls leave the model handle usable for subsequent requests. Close all streams and caches before closing the model.
 
+`pandora_qwen3_1_7b_model_open_json` accepts an optional JSON object string (`NULL` or `"{}"`) with `"max_concurrency"` (positive integer, default `1`) and `"async_init"` (boolean, default `false`; non-boolean values return `PANDORA_QWEN3_1_7B_ERR_INVALID_ARGUMENT`). Setting `"async_init": true` enables in-memory asynchronous multi-shard initialization, and `pandora_qwen3_1_7b_model_capabilities_json` reports the active `"async_init"` boolean.
+
 ## Functions
 
 | Function | Purpose | Returns |
@@ -33,8 +35,9 @@ Failed generation calls leave the model handle usable for subsequent requests. C
 | `pandora_qwen3_1_7b_last_error` | Return thread-local last error message | `const char*` |
 | `pandora_qwen3_1_7b_free_string` | Free a JSON string allocated by the library | `void` |
 | `pandora_qwen3_1_7b_model_open` | Open a model directory with optional Runtime and concurrency limit | status code |
+| `pandora_qwen3_1_7b_model_open_json` | Open a model directory with JSON options (`max_concurrency`, `async_init`) | status code |
 | `pandora_qwen3_1_7b_model_close` | Close and release a model handle | status code |
-| `pandora_qwen3_1_7b_model_capabilities_json` | Query model capabilities as JSON | status code |
+| `pandora_qwen3_1_7b_model_capabilities_json` | Query model capabilities as JSON (including `async_init`) | status code |
 | `pandora_qwen3_1_7b_model_count_tokens_json` | Count prompt tokens and check context fit | status code |
 | `pandora_qwen3_1_7b_cache_create` | Create an empty KV cache bound to a model | status code |
 | `pandora_qwen3_1_7b_cache_close` | Release a KV cache handle | status code |

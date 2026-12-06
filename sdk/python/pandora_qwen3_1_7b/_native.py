@@ -143,6 +143,14 @@ def get_lib() -> ctypes.CDLL:
     ]
     lib.pandora_qwen3_1_7b_model_open.restype = c_int32
 
+    lib.pandora_qwen3_1_7b_model_open_json.argtypes = [
+        c_char_p,
+        c_void_p,
+        c_char_p,
+        ctypes.POINTER(c_void_p),
+    ]
+    lib.pandora_qwen3_1_7b_model_open_json.restype = c_int32
+
     lib.pandora_qwen3_1_7b_model_close.argtypes = [c_void_p]
     lib.pandora_qwen3_1_7b_model_close.restype = c_int32
 
