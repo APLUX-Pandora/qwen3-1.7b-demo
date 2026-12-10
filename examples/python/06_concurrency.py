@@ -1,7 +1,7 @@
 """Single-instance multi-stream concurrent chat with isolated DynamicCache sessions."""
 
-from concurrent.futures import ThreadPoolExecutor
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from pandora_qwen3_1_7b import DynamicCache, LanguageModel
 

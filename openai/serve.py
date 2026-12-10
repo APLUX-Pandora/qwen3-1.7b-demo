@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from pandora_openai import WebConfig, serve
 from pandora_qwen3_1_7b import LanguageModel
@@ -64,9 +64,8 @@ def main(argv: list[str] | None = None) -> int:
                     "text": "Explain in three concise bullet points how INT4 weight quantization accelerates on-device LLM inference.",
                 },
                 {
-                    "title": "Step-by-step math (try Thinking)",
+                    "title": "Quick math problem",
                     "text": "A train travels 180 km in 2 hours and 15 minutes. What is its average speed in km/h?",
-                    "thinking": True,
                 },
                 {
                     "title": "Bilingual summary",

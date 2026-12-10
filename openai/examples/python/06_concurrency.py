@@ -1,8 +1,8 @@
 """Concurrent multi-client streaming and isolated conversations over HTTP."""
 
-from concurrent.futures import ThreadPoolExecutor
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from openai import OpenAI
 

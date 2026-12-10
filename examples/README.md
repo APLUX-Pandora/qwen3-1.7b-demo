@@ -4,12 +4,9 @@
 
 | Example | What it shows |
 | --- | --- |
-| [python/text_chat.py](python/text_chat.py) | Streaming text chat with recommended non-thinking parameters |
-| [python/thinking_chat.py](python/thinking_chat.py) | Reasoning mode (`thinking=True`) with recommended thinking parameters |
-| [python/kv_cache_chat.py](python/kv_cache_chat.py) | Multi-turn `DynamicCache` reuse and disk snapshot save/load |
-| [python/concurrent_chat.py](python/concurrent_chat.py) | Single-instance multi-stream concurrency (`max_concurrency=2`) with isolated caches |
-| [python/context_control.py](python/context_control.py) | Explicit KV-cache inspection (`system_tokens`, `turn_tokens`), `cache.reset()`, and history re-seeding |
-| [python/async_init.py](python/async_init.py) | Opt-in asynchronous multi-shard model loading (`async_init=True`) with load time and reply |
+| [python/01_text_chat.py](python/01_text_chat.py) | Streaming text chat with optional `--thinking` reasoning mode and `--async-init` loading |
+| [python/05_multi_turn.py](python/05_multi_turn.py) | Multi-turn `DynamicCache` reuse, `cache.query()` token breakdown, and explicit `cache.reset()` + history re-seeding |
+| [python/06_concurrency.py](python/06_concurrency.py) | Single-instance multi-stream concurrency (`max_concurrency=2`) with isolated caches |
 
 ## Before you run
 
@@ -17,12 +14,12 @@ Complete [Install](../README.md#1-install) and [Get the model](../README.md#2-ge
 
 ## Python examples
 
-### text_chat.py
+### 01_text_chat.py
 
-Streaming single-turn text chat with recommended non-thinking sampling parameters.
+Streaming single-turn text chat with recommended non-thinking parameters by default. Pass `--thinking` for reasoning mode (`thinking=True` with recommended thinking parameters) or `--async-init` for opt-in asynchronous multi-shard model loading.
 
 ```bash
-python examples/python/text_chat.py
+python examples/python/01_text_chat.py
 ```
 
 Sample output:
@@ -30,15 +27,13 @@ Sample output:
 ```text
 On-device NPU (Neural Processing Unit) inference improves privacy by processing data locally without sending it to the cloud, thus protecting sensitive information from being exposed. It also reduces latency by offloading computationally intensive tasks directly on the device, enabling faster real-time processing.
 finish_reason: stop
-statistics: {'cached_tokens': 1, 'context_tokens': 39, 'decode_tokens_per_second': 42.12, 'generated_tokens': 54, 'lm_ttft_ms': 60.97, 'new_prefill_tokens': 38, 'total_native_request_ms': 1437.80}
+statistics: {'cached_tokens': 1, 'context_tokens': 39, 'decode_tokens_per_second': 36.47, 'generated_tokens': 54, 'lm_ttft_ms': 193.61, 'new_prefill_tokens': 38, 'total_native_request_ms': 1695.78}
 ```
 
-### thinking_chat.py
-
-Reasoning mode (`thinking=True`) separating reasoning content from the final answer.
+With `--thinking`:
 
 ```bash
-python examples/python/thinking_chat.py
+python examples/python/01_text_chat.py --thinking
 ```
 
 Sample output:
@@ -58,14 +53,15 @@ Average Speed = 180 km / 2.25 h = 80 km/h
 
 **Answer:** The train's average speed is 80 km/h.
 finish_reason: stop
+statistics: {'cached_tokens': 1, 'context_tokens': 46, 'decode_tokens_per_second': 40.50, 'generated_tokens': 696, 'lm_ttft_ms': 138.21, 'new_prefill_tokens': 45, 'total_native_request_ms': 17362.58}
 ```
 
-### kv_cache_chat.py
+### 05_multi_turn.py
 
-Multi-turn conversation reusing `DynamicCache` and saving/reloading a cache snapshot.
+Multi-turn conversation reusing `DynamicCache`, inspecting per-turn token usage via `cache.query()`, resetting KV cache via `cache.reset()`, and re-seeding trimmed history.
 
 ```bash
-python examples/python/kv_cache_chat.py
+python examples/python/05_multi_turn.py
 ```
 
 Sample output:
@@ -75,16 +71,18 @@ Turn 1: OK.
 Turn 1 cached_tokens: 1
 Turn 2: ORION-42
 Turn 2 cached_tokens: 41
-Restored Turn 3: ORION-42
-Restored cached_tokens: 71
+Before reset: {'context_capacity': 8192, 'context_usable_tokens': 8158, 'logical_history_tokens': 77, 'remaining_tokens': 8081, 'system_tokens': 11, 'turn_tokens': [30, 36], 'turns': 2, 'valid': True}
+After reset: {'context_capacity': 8192, 'context_usable_tokens': 8158, 'logical_history_tokens': 0, 'remaining_tokens': 8158, 'system_tokens': 0, 'turn_tokens': [], 'turns': 0, 'valid': True}
+After reset + re-seed: Your secret number is 739.
+Final cache query: {'context_capacity': 8192, 'context_usable_tokens': 8158, 'logical_history_tokens': 72, 'remaining_tokens': 8086, 'system_tokens': 11, 'turn_tokens': [32, 29], 'turns': 2, 'valid': True}
 ```
 
-### concurrent_chat.py
+### 06_concurrency.py
 
 Single-instance concurrency (`max_concurrency=2`) with isolated caches per worker thread.
 
 ```bash
-python examples/python/concurrent_chat.py
+python examples/python/06_concurrency.py
 ```
 
 Sample output:
@@ -98,38 +96,4 @@ Sample output:
 [Alice] Turn 2 (10 chunks): You said your favorite color is cobalt blue.
 [Bob] Turn 1 (19 chunks): Kyoto is a city known for its beautiful temples, serene atmosphere, and rich cultural heritage.
 [Bob] Turn 2 (8 chunks): You said your favorite city is Kyoto.
-```
-
-### context_control.py
-
-Explicit KV cache inspection (`cache.query()`), immediate `cache.reset()`, and trimmed history re-seeding.
-
-```bash
-python examples/python/context_control.py
-```
-
-Sample output:
-
-```text
-Before reset: {'context_capacity': 8192, 'context_usable_tokens': 8158, 'logical_history_tokens': 85, 'remaining_tokens': 8073, 'system_tokens': 11, 'turn_tokens': [35, 39], 'turns': 2, 'valid': True}
-After reset: {'context_capacity': 8192, 'context_usable_tokens': 8158, 'logical_history_tokens': 0, 'remaining_tokens': 8158, 'system_tokens': 0, 'turn_tokens': [], 'turns': 0, 'valid': True}
-After reset + re-seed: Your secret number is 739.
-Final cache query: {'context_capacity': 8192, 'context_usable_tokens': 8158, 'logical_history_tokens': 75, 'remaining_tokens': 8083, 'system_tokens': 11, 'turn_tokens': [35, 29], 'turns': 2, 'valid': True}
-```
-
-### async_init.py
-
-Opt-in asynchronous multi-shard model initialization (`async_init=True`), printing the active setting, load time, and reply.
-
-```bash
-python examples/python/async_init.py
-```
-
-Sample output:
-
-```text
-async_init: True
-load_ms: 2181.0
-Asynchronous model loading allows edge applications to start processing data immediately without waiting for models to load, which improves responsiveness and efficiency. This enables real-time decision-making and reduces latency in environments with limited bandwidth or power.
-finish_reason: stop
 ```

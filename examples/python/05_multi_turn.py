@@ -1,4 +1,4 @@
-"""Explicit KV-cache control: inspect token usage, reset KV, and re-seed trimmed history."""
+"""Multi-turn DynamicCache reuse, context inspection via query(), and explicit reset()."""
 
 from pandora_qwen3_1_7b import DynamicCache, LanguageModel
 
@@ -9,10 +9,14 @@ def main() -> None:
     with LanguageModel.from_pretrained(MODEL_DIR) as model:
         history: list[dict[str, str]] = []
         with DynamicCache() as cache:
-            for user_msg in [
-                "Topic A: The capital of France is Paris. Acknowledge briefly.",
-                "Topic B: My secret number is 739. Acknowledge briefly.",
-            ]:
+            # Turn 1 & Turn 2: reuse KV cache across turns
+            for idx, user_msg in enumerate(
+                [
+                    "Remember this project code: ORION-42. Reply OK.",
+                    "My secret number is 739. What project code did I give you?",
+                ],
+                start=1,
+            ):
                 res = model.generate(
                     [{"role": "user", "content": user_msg}],
                     past_key_values=cache,
@@ -23,12 +27,15 @@ def main() -> None:
                 )
                 history.append({"role": "user", "content": user_msg})
                 history.append({"role": "assistant", "content": res.text})
+                print(f"Turn {idx}: {res.text}")
+                print(f"Turn {idx} cached_tokens: {res.statistics['cached_tokens']}")
 
+            # Inspect token breakdown per turn
             state = cache.query()
             print("Before reset:", state)
             assert state["system_tokens"] + sum(state["turn_tokens"]) == state["logical_history_tokens"]
 
-            # Drop the oldest turn in application history, reset KV immediately, and re-seed turn 2
+            # Explicitly reset KV cache and re-seed only the latest turn
             cache.reset()
             print("After reset:", cache.query())
 
