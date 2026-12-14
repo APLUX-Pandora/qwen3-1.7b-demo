@@ -87,12 +87,14 @@ with LanguageModel.from_pretrained("models") as model:
     print(result.text, result.finish_reason)
 ```
 
-SDK defaults are greedy (`do_sample=False`) with unlimited output length (`max_new_tokens=None`). Recommended sampling parameters for Qwen3-1.7B:
+SDK and OpenAI API defaults are greedy (`do_sample=False`) with unlimited output length (`max_new_tokens=None`). Official recommended sampling parameters for Qwen3-1.7B (from [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) `README.md` Best Practices and `generation_config.json`, also recorded in `models.json` under `recommended_generation`):
 
 | Mode | `do_sample` | `temperature` | `top_p` | `top_k` |
 | --- | --- | --- | --- | --- |
-| Non-thinking (`thinking=False`) | `True` | `0.7` | `0.8` | `20` |
+| Non-thinking (`thinking=False`, default) | `True` | `0.7` | `0.8` | `20` |
 | Thinking (`thinking=True`) | `True` | `0.6` | `0.95` | `20` |
+
+If endless repetitions occur, you may optionally set `presence_penalty` between `0` and `2` (for example `1.5`), as suggested in the upstream Best Practices.
 
 More in the [Python API](sdk/PYTHON_API.md) and [examples](examples/README.md).
 

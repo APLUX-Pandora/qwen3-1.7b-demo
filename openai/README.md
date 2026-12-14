@@ -46,12 +46,14 @@ Run them the same way as `01_text_chat.py`.
 | [python/06_concurrency.py](examples/python/06_concurrency.py) | Concurrent multi-client streaming and isolated conversations (start server with `--max-concurrency 2`) |
 | [curl/text_chat.sh](examples/curl/text_chat.sh) | Text with curl |
 
-Recommended sampling parameters:
+When sampling fields are omitted in HTTP requests, the API uses the uniform SDK greedy default with unlimited output length. Official recommended sampling parameters (from [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) `README.md` Best Practices and `generation_config.json`, recorded in `models.json` under `recommended_generation`):
 
 | Mode | `temperature` | `top_p` | `top_k` |
 | --- | --- | --- | --- |
-| Non-thinking | `0.7` | `0.8` | `20` |
+| Non-thinking (default) | `0.7` | `0.8` | `20` |
 | Thinking (`reasoning_effort: "medium"`) | `0.6` | `0.95` | `20` |
+
+If endless repetitions occur, you may optionally pass `presence_penalty` between `0` and `2` (for example `1.5`).
 
 ## Save and load a conversation
 
@@ -73,7 +75,7 @@ Runnable: [05_multi_turn.py](examples/python/05_multi_turn.py) saves one and pri
 ## Web page
 
 Open the printed `https://<device-ip>:7860/?token=…` address on your computer and accept the certificate warning once.
-The page supports chat with offline Markdown rendering, thinking toggle, sampling controls (default recommended non-thinking values `temperature=0.7, top_p=0.8, top_k=20`), live context meter, and Reset Context (clears KV cache while preserving displayed chat history).
+The page supports chat with offline Markdown rendering, thinking toggle, dynamic sampling presets (automatically switching between non-thinking `temperature=0.7, top_p=0.8, top_k=20` and thinking `temperature=0.6, top_p=0.95, top_k=20` when toggling Thinking while preserving manual edits), live context meter, and Reset Context (clears KV cache while preserving displayed chat history).
 `--max-tokens N` sets the longest reply on the page (default `0`, unlimited); `--max-concurrency N` sets single-instance concurrent capacity (default `1`, using `hot_slots=1` DDR cold-slot swapping); `--async-init` enables asynchronous multi-shard model loading (default disabled).
 
 ## Call it from another machine

@@ -53,9 +53,14 @@ See [Runtime](RUNTIME_API.md) for `Runtime`, `CpuOptions`, and `QnnOptions`.
 | `return_audio` | `bool` | `False` | `False` only | Audio output is unsupported; `True` raises `UnsupportedFeatureError` |
 | `past_key_values` | `DynamicCache \| None` | `None` | `DynamicCache` | Reuse KV cache across turns |
 
-Recommended sampling presets:
-- Non-thinking: `do_sample=True, temperature=0.7, top_p=0.8, top_k=20`
-- Thinking: `thinking=True, do_sample=True, temperature=0.6, top_p=0.95, top_k=20`
+SDK defaults are greedy (`do_sample=False`) with unlimited output length (`max_new_tokens=None`). Official recommended sampling presets (from [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) `README.md` Best Practices and `generation_config.json`, recorded in `models.json` under `recommended_generation`):
+
+| Mode | `do_sample` | `temperature` | `top_p` | `top_k` |
+| --- | --- | --- | --- | --- |
+| Non-thinking (`thinking=False`, default) | `True` | `0.7` | `0.8` | `20` |
+| Thinking (`thinking=True`) | `True` | `0.6` | `0.95` | `20` |
+
+Optional anti-repetition adjustment: `presence_penalty` in `[0, 2]` (for example `1.5`) when needed.
 
 Default system prompt is `"You are a helpful assistant."` (`capabilities["default_system_prompt"]`). Pass `{"role": "system", "content": "..."}` as the first message to customize, or `content=""` for an empty system prompt.
 
@@ -128,7 +133,13 @@ Use `with` blocks or close objects in order: streams first, then `DynamicCache`,
 
 ```python
 with LanguageModel.from_pretrained("models") as model:
-    with model.generate_stream([{"role": "user", "content": "Count to 5."}]) as stream:
+    with model.generate_stream(
+        [{"role": "user", "content": "Count to 5."}],
+        do_sample=True,
+        temperature=0.7,
+        top_p=0.8,
+        top_k=20,
+    ) as stream:
         for update in stream:
             print(update.delta, end="", flush=True)
 ```

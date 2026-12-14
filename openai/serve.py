@@ -58,6 +58,11 @@ def main(argv: list[str] | None = None) -> int:
             temperature=0.7,
             top_p=0.8,
             top_k=20,
+            thinking_generation={
+                "temperature": 0.6,
+                "top_p": 0.95,
+                "top_k": 20,
+            },
             examples=[
                 {
                     "title": "Explain NPU quantization",
