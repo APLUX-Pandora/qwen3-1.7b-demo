@@ -32,8 +32,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--no-web", action="store_true", help="Disable the Web UI and serve API only.")
     parser.add_argument(
         "--async-init",
-        action="store_true",
-        help="Enable asynchronous multi-shard model initialization (default: disabled).",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable asynchronous multi-shard model initialization (default: enabled; pass --no-async-init to disable).",
     )
     parser.add_argument("--store-dir", default=None, help="Directory for conversation snapshots and TLS.")
     parser.add_argument("--api-key-file", default=None, help="Path to API key file for remote HTTPS access.")

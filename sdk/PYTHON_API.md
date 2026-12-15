@@ -22,7 +22,7 @@ with LanguageModel.from_pretrained("models") as model:
 
 | Name | Signature | Returns | Purpose |
 | --- | --- | --- | --- |
-| `LanguageModel.from_pretrained` | `(model_dir, *, runtime=None, max_concurrency=1, async_init=False)` | `LanguageModel` | Load a model folder (optional `async_init=True` accelerates multi-shard loading) |
+| `LanguageModel.from_pretrained` | `(model_dir, *, runtime=None, max_concurrency=1, async_init=True)` | `LanguageModel` | Load a model folder (optional `async_init=True` accelerates multi-shard loading) |
 | `capabilities` | property | `dict[str, Any]` | Read-only model capabilities and defaults |
 | `max_concurrency` | property | `int` | Configured maximum concurrent requests |
 | `count_tokens` | `(messages, *, thinking=False, return_audio=False, past_key_values=None, max_new_tokens=None, tools=None, tool_choice=None, parallel_tool_calls=None, response_format=None)` | `TokenCount` | Measure prompt tokens (including `tools` overhead) and context fit |

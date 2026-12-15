@@ -105,7 +105,7 @@ Runnable: [05_multi_turn.py](examples/python/05_multi_turn.py) saves one and pri
 
 Open the printed `https://<device-ip>:7860/?token=…` address on your computer and accept the certificate warning once.
 The page supports chat with offline Markdown rendering, thinking toggle, dynamic sampling presets (automatically switching between non-thinking `temperature=0.7, top_p=0.8, top_k=20` and thinking `temperature=0.6, top_p=0.95, top_k=20` when toggling Thinking while preserving manual edits), live context meter, and Reset Context (clears KV cache while preserving displayed chat history).
-`--max-tokens N` sets the longest reply on the page (default `0`, unlimited); `--max-concurrency N` sets single-instance concurrent capacity (default `1`, using `hot_slots=1` DDR cold-slot swapping); `--async-init` enables asynchronous multi-shard model loading (default disabled).
+`--max-tokens N` sets the longest reply on the page (default `0`, unlimited); `--max-concurrency N` sets single-instance concurrent capacity (default `1`, using `hot_slots=1` DDR cold-slot swapping); `--no-async-init` disables asynchronous multi-shard model loading (enabled by default).
 
 ## Call it from another machine
 
