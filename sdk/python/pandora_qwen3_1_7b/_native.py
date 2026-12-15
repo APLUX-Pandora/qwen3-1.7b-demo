@@ -211,6 +211,17 @@ def get_lib() -> ctypes.CDLL:
     lib.pandora_qwen3_1_7b_stream_cancel.argtypes = [c_void_p]
     lib.pandora_qwen3_1_7b_stream_cancel.restype = c_int32
 
+    EVENT_CB = ctypes.CFUNCTYPE(ctypes.c_int, c_char_p, c_void_p)
+    lib.pandora_qwen3_1_7b_request_submit_v2.argtypes = [
+        c_void_p,
+        c_char_p,
+        c_void_p,
+        EVENT_CB,
+        c_void_p,
+        ctypes.POINTER(c_void_p),
+    ]
+    lib.pandora_qwen3_1_7b_request_submit_v2.restype = c_int32
+
     lib.pandora_qwen3_1_7b_stream_close.argtypes = [c_void_p]
     lib.pandora_qwen3_1_7b_stream_close.restype = c_int32
 

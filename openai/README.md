@@ -44,6 +44,7 @@ Run them the same way as `01_text_chat.py`.
 | [python/01_text_chat.py](examples/python/01_text_chat.py) | Streaming text chat, with optional `--thinking` reasoning mode (`reasoning_effort: "medium"`) |
 | [python/05_multi_turn.py](examples/python/05_multi_turn.py) | Persistent multi-turn conversation (save, resume, `--delete`) plus `/context` and `/reset` on an independent temporary session |
 | [python/06_concurrency.py](examples/python/06_concurrency.py) | Concurrent multi-client streaming and isolated conversations (start server with `--max-concurrency 2`) |
+| [python/07_tool_calling.py](examples/python/07_tool_calling.py) | Two-turn tool calling loop (`tools` + `role="tool"`) and `response_format=json_schema` structured output |
 | [curl/text_chat.sh](examples/curl/text_chat.sh) | Text with curl |
 
 When sampling fields are omitted in HTTP requests, the API uses the uniform SDK greedy default with unlimited output length. Official recommended sampling parameters (from [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) `README.md` Best Practices and `generation_config.json`, recorded in `models.json` under `recommended_generation`):
@@ -54,6 +55,34 @@ When sampling fields are omitted in HTTP requests, the API uses the uniform SDK 
 | Thinking (`reasoning_effort: "medium"`) | `0.6` | `0.95` | `20` |
 
 If endless repetitions occur, you may optionally pass `presence_penalty` between `0` and `2` (for example `1.5`).
+
+
+### Tool calling and structured output (`07_tool_calling.py`)
+
+```bash
+python openai/examples/python/07_tool_calling.py
+```
+
+Sample output:
+
+```text
+=== 1. Two-Turn Tool Calling (/v1/chat/completions) ===
+Turn 1 finish_reason: tool_calls
+Turn 1 tool_calls: [{'id': 'call_90a1b2c30001', 'name': 'get_weather', 'arguments': '{"city":"Tokyo"}'}]
+Local tool output: {"city": "Tokyo", "temperature": 22, "unit": "celsius", "condition": "sunny"}
+Turn 2 answer: The current weather in Tokyo is **22°C** with **sunny** conditions.
+Turn 2 finish_reason: stop
+
+=== 2. Structured Output (json_schema) ===
+Raw JSON: {
+  "city": "Tokyo",
+  "condition": "sunny",
+  "temperature_c": 22,
+  "umbrella_needed": false
+}
+Parsed object: {'city': 'Tokyo', 'condition': 'sunny', 'temperature_c': 22, 'umbrella_needed': False}
+finish_reason: stop
+```
 
 ## Save and load a conversation
 
@@ -97,7 +126,7 @@ python openai/examples/python/01_text_chat.py
 
 ## Limits
 
-- Context window: 8192 tokens (text only; image, audio, video, speech output, and tool calling are not supported). Unsupported parameters are rejected with `unsupported_parameter`.
+- Context window: 8192 tokens (text only; image, audio, video, and speech output are not supported). Native function calling (`tools`, `tool_choice`, `parallel_tool_calls`) and structured output (`response_format`: `text`, `json_object`, `json_schema`) are supported. Unsupported parameters are rejected with `unsupported_parameter`.
 - Default concurrency is 1 (`--max-concurrency N` enables K-way concurrent streaming); up to 16 queued requests wait in order for 300 s.
 
 See [HTTP_API.md](HTTP_API.md) for every endpoint, field and error.

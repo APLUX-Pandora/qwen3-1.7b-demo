@@ -25,9 +25,9 @@ with LanguageModel.from_pretrained("models") as model:
 | `LanguageModel.from_pretrained` | `(model_dir, *, runtime=None, max_concurrency=1, async_init=False)` | `LanguageModel` | Load a model folder (optional `async_init=True` accelerates multi-shard loading) |
 | `capabilities` | property | `dict[str, Any]` | Read-only model capabilities and defaults |
 | `max_concurrency` | property | `int` | Configured maximum concurrent requests |
-| `count_tokens` | `(messages, *, thinking=False, return_audio=False, past_key_values=None, max_new_tokens=None)` | `TokenCount` | Measure prompt tokens and context fit |
-| `generate` | `(messages, *, max_new_tokens=None, do_sample=None, temperature=None, top_p=None, top_k=None, repetition_penalty=None, presence_penalty=None, frequency_penalty=None, seed=None, thinking=False, return_audio=False, past_key_values=None)` | `GenerationResult` | Run blocking text generation |
-| `generate_stream` | `(messages, *, ...)` | context manager of `GenerationUpdate` | Stream incremental text and thinking deltas |
+| `count_tokens` | `(messages, *, thinking=False, return_audio=False, past_key_values=None, max_new_tokens=None, tools=None, tool_choice=None, parallel_tool_calls=None, response_format=None)` | `TokenCount` | Measure prompt tokens (including `tools` overhead) and context fit |
+| `generate` | `(messages, *, max_new_tokens=None, do_sample=None, temperature=None, top_p=None, top_k=None, repetition_penalty=None, presence_penalty=None, frequency_penalty=None, seed=None, thinking=False, return_audio=False, past_key_values=None, tools=None, tool_choice=None, parallel_tool_calls=None, response_format=None)` | `GenerationResult` | Run blocking text generation, tool calling, or structured output |
+| `generate_stream` | `(messages, *, ...)` | context manager of `GenerationUpdate` | Stream incremental text, thinking, and tool call deltas |
 | `close` | `()` | `None` | Release the model; safe to call twice |
 | `DynamicCache` | `()` | `DynamicCache` | Cross-turn KV cache (`query`, `reset`, `save`, `load`, `rebuild`, `close`) |
 
@@ -39,7 +39,7 @@ See [Runtime](RUNTIME_API.md) for `Runtime`, `CpuOptions`, and `QnnOptions`.
 
 | Parameter | Type | Default | Range / unit | Meaning |
 | --- | --- | --- | --- | --- |
-| `messages` | `Sequence[Mapping]` | required | non-empty list | Chat messages (`system`, `user`, `assistant`) |
+| `messages` | `Sequence[Mapping]` | required | non-empty list | Chat messages (`system`, `user`, `assistant`, `tool`; `assistant` may carry `tool_calls`) |
 | `max_new_tokens` | `int \| None` | `None` | `>= 1` or `None` | Output token cap; `None` runs up to context window |
 | `do_sample` | `bool \| None` | `False` | bool | `False` uses greedy decoding; `True` enables sampling |
 | `temperature` | `float \| None` | `1.0` | `> 0` | Sampling temperature; requires `do_sample=True` |
@@ -51,7 +51,11 @@ See [Runtime](RUNTIME_API.md) for `Runtime`, `CpuOptions`, and `QnnOptions`.
 | `seed` | `int \| None` | `42` | `>= 0` | RNG seed for reproducible sampling |
 | `thinking` | `bool` | `False` | bool | Enable Qwen3 reasoning mode |
 | `return_audio` | `bool` | `False` | `False` only | Audio output is unsupported; `True` raises `UnsupportedFeatureError` |
-| `past_key_values` | `DynamicCache \| None` | `None` | `DynamicCache` | Reuse KV cache across turns |
+| `past_key_values` | `DynamicCache \| None` | `None` | `DynamicCache` | Reuse KV cache across turns (including `tool_calls` -> `role="tool"` turns) |
+| `tools` | `Sequence[Mapping] \| None` | `None` | OpenAI function tool list | Function tool definitions rendered into the Qwen3 Hermes system prompt |
+| `tool_choice` | `str \| Mapping \| None` | `"auto"` | `"auto"`, `"none"`, `"required"`, or `{"type": "function", "function": {"name": "..."}}` | Controls whether and which tool the model must call |
+| `parallel_tool_calls` | `bool \| None` | `True` | bool | Allow multiple tool calls per turn (`False` limits to at most one call) |
+| `response_format` | `Mapping \| None` | `None` | `{"type": "text"}`, `{"type": "json_object"}`, or `{"type": "json_schema", "json_schema": {"name": "...", "schema": {...}}}` | Constrain output to valid JSON or a JSON Schema via built-in grammar decoding |
 
 SDK defaults are greedy (`do_sample=False`) with unlimited output length (`max_new_tokens=None`). Official recommended sampling presets (from [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) `README.md` Best Practices and `generation_config.json`, recorded in `models.json` under `recommended_generation`):
 
@@ -73,7 +77,8 @@ Default system prompt is `"You are a helpful assistant."` (`capabilities["defaul
 | `text` | `str` | Final assistant reply text |
 | `thinking` | `str` | Reasoning text when `thinking=True`, else `""` |
 | `audio` | `None` | Always `None` for text-only models |
-| `finish_reason` | `str` | `"stop"`, `"length"`, or `"cancelled"` |
+| `tool_calls` | `list[dict[str, Any]]` | Parsed function calls `[{"id", "name", "arguments"}]` (empty list if none) |
+| `finish_reason` | `str` | `"stop"`, `"tool_calls"`, `"length"`, or `"cancelled"` |
 | `statistics` | `dict[str, Any]` | Token counts and timing metrics |
 
 ### `GenerationUpdate`
@@ -85,6 +90,7 @@ Default system prompt is `"You are a helpful assistant."` (`capabilities["defaul
 | `audio_delta` | `None` | Always `None` |
 | `text` | `str` | Cumulative reply text so far |
 | `thinking` | `str` | Cumulative reasoning text so far |
+| `tool_call_deltas` | `list[dict[str, Any]]` | Incremental tool call events `[{"index", "id", "name", "arguments"}]` |
 | `finish_reason` | `str \| None` | `None` while streaming; final reason on last update |
 
 ### `TokenCount`
@@ -146,6 +152,7 @@ with LanguageModel.from_pretrained("models") as model:
 
 ## Advanced
 
+- **Tool calling and structured output**: `model.capabilities` declares `tools=True`, `parallel_tool_calls=True`, `tool_format="qwen3"`, and `response_format=["text", "json_object", "json_schema"]`. Pass `tools` / `tool_choice` / `parallel_tool_calls` or `response_format` to `generate()` / `generate_stream()` (compatible with both `thinking=False` and `thinking=True`, and zero overhead when omitted). When `finish_reason == "tool_calls"`, `DynamicCache` commits the turn so a follow-up `role="tool"` turn hits the KV cache (`cached_tokens > 0`). `count_tokens()` accounts for `tools` prompt tokens.
 - **Cross-turn KV cache and context control**: inspect `cache.query()` (`system_tokens`, `turn_tokens`, `remaining_tokens`), save/load snapshots with `cache.save(path)` / `DynamicCache.load(path, model)`, or clear KV immediately with `cache.reset()` and re-seed trimmed history on the next turn.
 - **Single-instance concurrency**: open with `max_concurrency > 1` to serve concurrent requests using isolated `DynamicCache` instances.
 - **Opt-in asynchronous initialization**: pass `async_init=True` (default `False`, must be `bool`) to `LanguageModel.from_pretrained(...)` to accelerate multi-shard NPU model loading in memory; check `model.capabilities["async_init"]` for the active setting.

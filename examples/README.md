@@ -7,6 +7,7 @@
 | [python/01_text_chat.py](python/01_text_chat.py) | Streaming text chat with optional `--thinking` reasoning mode and `--async-init` loading |
 | [python/05_multi_turn.py](python/05_multi_turn.py) | Multi-turn `DynamicCache` reuse, `cache.query()` token breakdown, and explicit `cache.reset()` + history re-seeding |
 | [python/06_concurrency.py](python/06_concurrency.py) | Single-instance multi-stream concurrency (`max_concurrency=2`) with isolated caches |
+| [python/07_tool_calling.py](python/07_tool_calling.py) | Two-turn native tool calling with `DynamicCache` KV reuse and `json_schema` structured output |
 
 ## Before you run
 
@@ -96,4 +97,33 @@ Sample output:
 [Alice] Turn 2 (10 chunks): You said your favorite color is cobalt blue.
 [Bob] Turn 1 (19 chunks): Kyoto is a city known for its beautiful temples, serene atmosphere, and rich cultural heritage.
 [Bob] Turn 2 (8 chunks): You said your favorite city is Kyoto.
+```
+
+### 07_tool_calling.py
+
+Two-turn native tool calling loop (`tool_choice="auto"` -> `role="tool"` continuation on `DynamicCache` with prefix KV cache reuse) followed by `response_format={"type": "json_schema", ...}` structured output, using recommended non-thinking sampling parameters.
+
+```bash
+python examples/python/07_tool_calling.py
+```
+
+Sample output:
+
+```text
+=== 1. Two-Turn Tool Calling (DynamicCache) ===
+Turn 1 finish_reason: tool_calls
+Turn 1 tool_calls: [{'arguments': '{"city":"Tokyo"}', 'id': 'call_90a1b2c30001', 'name': 'get_weather'}]
+Local tool output: {"city": "Tokyo", "temperature": 22, "unit": "celsius", "condition": "sunny"}
+Turn 2 answer: The current weather in Tokyo is 22°C, and it is sunny.
+Turn 2 cache stats: {'cached_tokens': 203, 'new_prefill_tokens': 43, 'finish_reason': 'stop'}
+
+=== 2. Structured Output (json_schema) ===
+Raw JSON: {
+  "city": "Tokyo",
+  "condition": "sunny",
+  "temperature_c": 22,
+  "umbrella_needed": false
+}
+Parsed object: {'city': 'Tokyo', 'condition': 'sunny', 'temperature_c': 22, 'umbrella_needed': False}
+finish_reason: stop
 ```

@@ -17,6 +17,7 @@ cc -std=c99 -I sdk/include your_app.c -L sdk/lib -L"$runtime_dir" -Wl,--no-as-ne
 pandora_qwen3_1_7b_model_open
   -> [optional] pandora_qwen3_1_7b_cache_create / cache_load
   -> pandora_qwen3_1_7b_generate_json
+     OR pandora_qwen3_1_7b_request_submit_v2 (structured event callback)
      OR (stream_start_json -> stream_next_json ... -> stream_close)
   -> pandora_qwen3_1_7b_free_string (for every returned JSON string)
   -> pandora_qwen3_1_7b_cache_close
@@ -37,8 +38,8 @@ Failed generation calls leave the model handle usable for subsequent requests. C
 | `pandora_qwen3_1_7b_model_open` | Open a model directory with optional Runtime and concurrency limit | status code |
 | `pandora_qwen3_1_7b_model_open_json` | Open a model directory with JSON options (`max_concurrency`, `async_init`) | status code |
 | `pandora_qwen3_1_7b_model_close` | Close and release a model handle | status code |
-| `pandora_qwen3_1_7b_model_capabilities_json` | Query model capabilities as JSON (including `async_init`) | status code |
-| `pandora_qwen3_1_7b_model_count_tokens_json` | Count prompt tokens and check context fit | status code |
+| `pandora_qwen3_1_7b_model_capabilities_json` | Query model capabilities as JSON (`tools`, `parallel_tool_calls`, `tool_format`, `response_format`, `async_init`) | status code |
+| `pandora_qwen3_1_7b_model_count_tokens_json` | Count prompt tokens (including `tools` overhead) and check context fit | status code |
 | `pandora_qwen3_1_7b_cache_create` | Create an empty KV cache bound to a model | status code |
 | `pandora_qwen3_1_7b_cache_close` | Release a KV cache handle | status code |
 | `pandora_qwen3_1_7b_cache_query_json` | Inspect cache token counts and remaining budget | status code |
@@ -46,11 +47,30 @@ Failed generation calls leave the model handle usable for subsequent requests. C
 | `pandora_qwen3_1_7b_cache_save` | Persist cache snapshot to disk | status code |
 | `pandora_qwen3_1_7b_cache_load` | Load a saved cache snapshot from disk | status code |
 | `pandora_qwen3_1_7b_cache_rebuild_json` | Rebuild cache with updated system prompt or retained turns | status code |
-| `pandora_qwen3_1_7b_generate_json` | Run blocking text generation from JSON request | status code |
+| `pandora_qwen3_1_7b_generate_json` | Run blocking generation from JSON request | status code |
+| `pandora_qwen3_1_7b_request_submit_v2` | Submit generation with structured event callback (`text_delta`, `reasoning_delta`, `tool_call_delta`) | status code |
 | `pandora_qwen3_1_7b_stream_start_json` | Start streaming generation from JSON request | status code |
 | `pandora_qwen3_1_7b_stream_next_json` | Fetch next streaming update JSON | status code |
 | `pandora_qwen3_1_7b_stream_cancel` | Cancel an active stream | status code |
 | `pandora_qwen3_1_7b_stream_close` | Close and release a stream handle | status code |
+
+
+### Tool calling and structured output
+
+`request_json` for `generate_json`, `stream_start_json`, `request_submit_v2`, and `model_count_tokens_json` supports:
+
+- `tools`: array of OpenAI-format function tool definitions (`{"type": "function", "function": {"name", "description", "parameters"}}`).
+- `tool_choice`: `"auto"`, `"none"`, `"required"`, or `{"type": "function", "function": {"name": "..."}}`.
+- `parallel_tool_calls`: boolean (default `true`; `false` constrains output to at most one tool call).
+- `response_format`: `{"type": "text"}`, `{"type": "json_object"}`, or `{"type": "json_schema", "json_schema": {"name": "...", "schema": {...}}}`.
+- `messages`: supports `role: "tool"` (with optional `tool_call_id` / `name`) and `assistant.tool_calls` (accepts both flat `{"id", "name", "arguments"}` and OpenAI nested `{"id", "type": "function", "function": {"name", "arguments"}}`).
+
+Result and event payloads:
+
+- `out_result_json` includes `"tool_calls"` (`[{"id", "name", "arguments"}]`) and sets `"finish_reason": "tool_calls"` when tool calls are emitted.
+- `pandora_qwen3_1_7b_request_submit_v2` invokes `event_cb(event_json, user_data)` for each incremental event (`{"type": "text_delta", "delta": "..."}`, `{"type": "reasoning_delta", "delta": "..."}`, or `{"type": "tool_call_delta", "index": 0, "id": "...", "name": "...", "arguments": "..."}`). Return non-zero to continue or `0` to cancel.
+- `pandora_qwen3_1_7b_stream_next_json` delta events include `"tool_call_deltas"` alongside `"delta"` and `"thinking_delta"`.
+- Omitting `tools` and `response_format` incurs zero grammar overhead.
 
 ## Error codes
 

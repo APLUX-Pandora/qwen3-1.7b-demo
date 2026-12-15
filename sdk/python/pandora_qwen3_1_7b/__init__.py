@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ctypes
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import os
 import time
@@ -28,7 +28,7 @@ from ._native import (
 )
 from ._runtime import CpuOptions, QnnOptions, Runtime, RuntimeNativeError
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 __all__ = [
     "__version__",
@@ -60,6 +60,7 @@ class GenerationResult:
     audio: None
     finish_reason: str
     statistics: dict[str, Any]
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,7 @@ class GenerationUpdate:
     text: str
     thinking: str
     finish_reason: Optional[str]
+    tool_call_deltas: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -281,6 +283,7 @@ class _GenerationStream:
                     audio=None,
                     finish_reason=res_d.get("finish_reason", "stop"),
                     statistics=dict(res_d.get("statistics", {})),
+                    tool_calls=list(res_d.get("tool_calls") or []),
                 )
                 yield GenerationUpdate(
                     delta="",
@@ -289,6 +292,7 @@ class _GenerationStream:
                     text=self._result.text,
                     thinking=self._result.thinking,
                     finish_reason=self._result.finish_reason,
+                    tool_call_deltas=[],
                 )
             else:
                 yield GenerationUpdate(
@@ -298,6 +302,7 @@ class _GenerationStream:
                     text=evt.get("text", ""),
                     thinking=evt.get("thinking", ""),
                     finish_reason=None,
+                    tool_call_deltas=list(evt.get("tool_call_deltas") or []),
                 )
 
     def close(self) -> None:
@@ -354,6 +359,10 @@ def _build_request_payload(
     seed: Optional[int] = None,
     thinking: bool = False,
     return_audio: bool = False,
+    tools: Optional[Sequence[Mapping[str, Any]]] = None,
+    tool_choice: Optional[Any] = None,
+    parallel_tool_calls: Optional[bool] = None,
+    response_format: Optional[Mapping[str, Any]] = None,
 ) -> bytes:
     if not isinstance(messages, (list, tuple)):
         raise InputError("messages must be a non-empty list of message dicts")
@@ -380,6 +389,16 @@ def _build_request_payload(
         payload["frequency_penalty"] = frequency_penalty
     if seed is not None:
         payload["seed"] = seed
+    if tools is not None:
+        payload["tools"] = list(tools) if isinstance(tools, (list, tuple)) else tools
+    if tool_choice is not None:
+        payload["tool_choice"] = tool_choice
+    if parallel_tool_calls is not None:
+        payload["parallel_tool_calls"] = parallel_tool_calls
+    if response_format is not None:
+        payload["response_format"] = (
+            dict(response_format) if isinstance(response_format, Mapping) else response_format
+        )
     return json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
 
@@ -456,6 +475,10 @@ class LanguageModel:
         return_audio: bool = False,
         past_key_values: Optional[DynamicCache] = None,
         max_new_tokens: Optional[int] = None,
+        tools: Optional[Sequence[Mapping[str, Any]]] = None,
+        tool_choice: Optional[Any] = None,
+        parallel_tool_calls: Optional[bool] = None,
+        response_format: Optional[Mapping[str, Any]] = None,
     ) -> TokenCount:
         handle = self._require_open()
         cache_handle = ctypes.c_void_p(0)
@@ -468,6 +491,10 @@ class LanguageModel:
             max_new_tokens=max_new_tokens,
             thinking=thinking,
             return_audio=return_audio,
+            tools=tools,
+            tool_choice=tool_choice,
+            parallel_tool_calls=parallel_tool_calls,
+            response_format=response_format,
         )
         lib = get_lib()
         out = ctypes.c_void_p()
@@ -502,6 +529,10 @@ class LanguageModel:
         thinking: bool = False,
         return_audio: bool = False,
         past_key_values: Optional[DynamicCache] = None,
+        tools: Optional[Sequence[Mapping[str, Any]]] = None,
+        tool_choice: Optional[Any] = None,
+        parallel_tool_calls: Optional[bool] = None,
+        response_format: Optional[Mapping[str, Any]] = None,
     ) -> GenerationResult:
         handle = self._require_open()
         cache_handle = ctypes.c_void_p(0)
@@ -522,6 +553,10 @@ class LanguageModel:
             seed=seed,
             thinking=thinking,
             return_audio=return_audio,
+            tools=tools,
+            tool_choice=tool_choice,
+            parallel_tool_calls=parallel_tool_calls,
+            response_format=response_format,
         )
         lib = get_lib()
         out = ctypes.c_void_p()
@@ -536,6 +571,7 @@ class LanguageModel:
             audio=None,
             finish_reason=data.get("finish_reason", "stop"),
             statistics=dict(data.get("statistics", {})),
+            tool_calls=list(data.get("tool_calls") or []),
         )
 
     def generate_stream(
@@ -554,6 +590,10 @@ class LanguageModel:
         thinking: bool = False,
         return_audio: bool = False,
         past_key_values: Optional[DynamicCache] = None,
+        tools: Optional[Sequence[Mapping[str, Any]]] = None,
+        tool_choice: Optional[Any] = None,
+        parallel_tool_calls: Optional[bool] = None,
+        response_format: Optional[Mapping[str, Any]] = None,
     ) -> _GenerationStream:
         handle = self._require_open()
         cache_handle = ctypes.c_void_p(0)
@@ -574,6 +614,10 @@ class LanguageModel:
             seed=seed,
             thinking=thinking,
             return_audio=return_audio,
+            tools=tools,
+            tool_choice=tool_choice,
+            parallel_tool_calls=parallel_tool_calls,
+            response_format=response_format,
         )
         lib = get_lib()
         out = ctypes.c_void_p()

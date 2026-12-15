@@ -10,9 +10,9 @@ extern "C" {
 #endif
 
 #define PANDORA_QWEN3_1_7B_VERSION_MAJOR 1
-#define PANDORA_QWEN3_1_7B_VERSION_MINOR 2
+#define PANDORA_QWEN3_1_7B_VERSION_MINOR 3
 #define PANDORA_QWEN3_1_7B_VERSION_PATCH 0
-#define PANDORA_QWEN3_1_7B_VERSION_STRING "1.2.0"
+#define PANDORA_QWEN3_1_7B_VERSION_STRING "1.3.0"
 #define PANDORA_QWEN3_1_7B_ABI_VERSION 1
 
 typedef enum pandora_qwen3_1_7b_status {
@@ -142,6 +142,28 @@ pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_stream_next_json(
 /* Request cancellation of an in-flight stream. Thread-safe. */
 pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_stream_cancel(
     pandora_qwen3_1_7b_stream_t* stream);
+
+/* Structured streaming event callback for pandora_qwen3_1_7b_request_submit_v2.
+ * `event_json` is a JSON object describing one structured delta:
+ *   {"type": "text_delta", "delta": "..."}
+ *   {"type": "reasoning_delta", "delta": "..."}
+ *   {"type": "tool_call_delta", "index": 0, "id": "...", "name": "...", "arguments": "..."}
+ * Return non-zero to continue generation, or 0 to request cancellation. */
+typedef int (*pandora_qwen3_1_7b_event_cb_t)(const char* event_json, void* user_data);
+
+/* Submit a generation request with structured event callback (G9.0).
+ * `cache` may be NULL for stateless calls; `event_cb` may be NULL if only the final
+ * result JSON is needed. `request_json` supports tools, tool_choice, parallel_tool_calls,
+ * response_format (text / json_object / json_schema), role="tool", and assistant.tool_calls.
+ * On success, `*out_result_json` receives the final JSON (including `tool_calls` and
+ * `finish_reason`). Caller frees `*out_result_json` with pandora_qwen3_1_7b_free_string. */
+pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_request_submit_v2(
+    pandora_qwen3_1_7b_model_t* model,
+    const char* request_json,
+    pandora_qwen3_1_7b_cache_t* cache,
+    pandora_qwen3_1_7b_event_cb_t event_cb,
+    void* user_data,
+    char** out_result_json);
 
 /* Cancel (if still running), wait for completion, and free the stream. Safe to pass NULL. */
 pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_stream_close(
