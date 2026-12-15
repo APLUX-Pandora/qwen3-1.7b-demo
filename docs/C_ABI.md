@@ -26,7 +26,7 @@ pandora_qwen3_1_7b_model_open
 
 Failed generation calls leave the model handle usable for subsequent requests. Close all streams and caches before closing the model.
 
-`pandora_qwen3_1_7b_model_open_json` accepts an optional JSON object string (`NULL` or `"{}"`) with `"max_concurrency"` (positive integer, default `1`) and `"async_init"` (boolean, default `false`; non-boolean values return `PANDORA_QWEN3_1_7B_ERR_INVALID_ARGUMENT`). Setting `"async_init": true` enables in-memory asynchronous multi-shard initialization, and `pandora_qwen3_1_7b_model_capabilities_json` reports the active `"async_init"` boolean.
+`pandora_qwen3_1_7b_model_open` enables in-memory asynchronous multi-shard initialization by default (`"async_init": true`). `pandora_qwen3_1_7b_model_open_json` accepts an optional JSON object string (`NULL` or `"{}"`) with `"max_concurrency"` (positive integer, default `1`) and `"async_init"` (boolean, default `true`; pass `false` to opt out; non-boolean values return `PANDORA_QWEN3_1_7B_ERR_INVALID_ARGUMENT`). `pandora_qwen3_1_7b_model_capabilities_json` reports the active `"async_init"` boolean.
 
 ## Functions
 

@@ -41,9 +41,10 @@ const char* pandora_qwen3_1_7b_last_error(void);
 /* Free a heap-allocated JSON string returned by this library. NULL is a no-op. */
 void pandora_qwen3_1_7b_free_string(char* str);
 
-/* Open a model from `model_dir`.
+/* Open a model from `model_dir` (enables asynchronous multi-shard init by default).
  * `runtime` may be NULL to use the default SDK runtime.
  * `max_concurrency` must be >= 1.
+ * Use `pandora_qwen3_1_7b_model_open_json` with `{"async_init": false}` to opt out.
  * On failure, `*out_model` is set to NULL. */
 pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_model_open(
     const char* model_dir,
@@ -55,7 +56,7 @@ pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_model_open(
  * `runtime` may be NULL to use the default SDK runtime.
  * `options_json` may be NULL or a JSON object with optional fields:
  *   - "max_concurrency": positive integer (default 1)
- *   - "async_init": boolean (default false; non-boolean returns ERR_INVALID_ARGUMENT)
+ *   - "async_init": boolean (default true; pass false to opt out; non-boolean returns ERR_INVALID_ARGUMENT)
  * On failure, `*out_model` is set to NULL. */
 pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_model_open_json(
     const char* model_dir,
