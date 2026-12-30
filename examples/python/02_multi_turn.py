@@ -1,12 +1,16 @@
-"""Multi-turn DynamicCache reuse, context inspection via query(), and explicit reset()."""
+"""Multi-turn DynamicCache reuse, context inspection via query(), and explicit reset().
+
+Usage:
+  python examples/python/02_multi_turn.py
+"""
 
 from pandora_qwen3_1_7b import DynamicCache, LanguageModel
 
-MODEL_DIR = "models"
+MODEL_FILE = "models/targets/pnpu/Qwen3-1.7B-Q4_K_M.pnpu"
 
 
 def main() -> None:
-    with LanguageModel.from_pretrained(MODEL_DIR) as model:
+    with LanguageModel.from_pretrained(MODEL_FILE) as model:
         history: list[dict[str, str]] = []
         with DynamicCache() as cache:
             # Turn 1 & Turn 2: reuse KV cache across turns

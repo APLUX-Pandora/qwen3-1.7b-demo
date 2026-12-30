@@ -9,11 +9,11 @@
 extern "C" {
 #endif
 
-#define PANDORA_QWEN3_1_7B_VERSION_MAJOR 1
-#define PANDORA_QWEN3_1_7B_VERSION_MINOR 3
+#define PANDORA_QWEN3_1_7B_VERSION_MAJOR 2
+#define PANDORA_QWEN3_1_7B_VERSION_MINOR 0
 #define PANDORA_QWEN3_1_7B_VERSION_PATCH 0
-#define PANDORA_QWEN3_1_7B_VERSION_STRING "1.3.0"
-#define PANDORA_QWEN3_1_7B_ABI_VERSION 1
+#define PANDORA_QWEN3_1_7B_VERSION_STRING "2.0.0"
+#define PANDORA_QWEN3_1_7B_ABI_VERSION 2
 
 typedef enum pandora_qwen3_1_7b_status {
     PANDORA_QWEN3_1_7B_OK = 0,
@@ -41,25 +41,29 @@ const char* pandora_qwen3_1_7b_last_error(void);
 /* Free a heap-allocated JSON string returned by this library. NULL is a no-op. */
 void pandora_qwen3_1_7b_free_string(char* str);
 
-/* Open a model from `model_dir` (enables asynchronous multi-shard init by default).
+/* Open an encrypted .pnpu model from `model_file` with default PNPU options.
  * `runtime` may be NULL to use the default SDK runtime.
  * `max_concurrency` must be >= 1.
- * Use `pandora_qwen3_1_7b_model_open_json` with `{"async_init": false}` to opt out.
  * On failure, `*out_model` is set to NULL. */
 pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_model_open(
-    const char* model_dir,
+    const char* model_file,
     pandora_runtime_t* runtime,
     int32_t max_concurrency,
     pandora_qwen3_1_7b_model_t** out_model);
 
-/* Open a model from `model_dir` with JSON options.
+/* Open an encrypted .pnpu model with JSON options.
+ * `model_file` may be passed here or via `options_json["model_file"]`.
  * `runtime` may be NULL to use the default SDK runtime.
  * `options_json` may be NULL or a JSON object with optional fields:
- *   - "max_concurrency": positive integer (default 1)
- *   - "async_init": boolean (default true; pass false to opt out; non-boolean returns ERR_INVALID_ARGUMENT)
+ *   - "model_file": path to encrypted .pnpu model file
+ *   - "context_length": "auto" (8192) or integer >= 512
+ *   - "kv_cache_type": "auto" ("q8_0"), "q8_0", or "f16"
+ *   - "max_concurrency": positive integer in [1, 64] (default 1)
+ *   - "async_init": boolean (default true; pass false to opt out)
+ *   - "load_threads": integer in [1, 32] (default 3 when async_init is true)
  * On failure, `*out_model` is set to NULL. */
 pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_model_open_json(
-    const char* model_dir,
+    const char* model_file,
     pandora_runtime_t* runtime,
     const char* options_json,
     pandora_qwen3_1_7b_model_t** out_model);
@@ -152,7 +156,7 @@ pandora_qwen3_1_7b_status_t pandora_qwen3_1_7b_stream_cancel(
  * Return non-zero to continue generation, or 0 to request cancellation. */
 typedef int (*pandora_qwen3_1_7b_event_cb_t)(const char* event_json, void* user_data);
 
-/* Submit a generation request with structured event callback (G9.0).
+/* Submit a generation request with structured event callback.
  * `cache` may be NULL for stateless calls; `event_cb` may be NULL if only the final
  * result JSON is needed. `request_json` supports tools, tool_choice, parallel_tool_calls,
  * response_format (text / json_object / json_schema), role="tool", and assistant.tool_calls.

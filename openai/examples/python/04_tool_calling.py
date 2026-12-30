@@ -1,7 +1,7 @@
 """Tool calling (2-turn loop) and json_schema output over the local OpenAI API.
 
 Usage:
-  python openai/examples/python/07_tool_calling.py
+  python openai/examples/python/04_tool_calling.py
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Pandora Qwen3-1.7B on-device NPU LanguageModel SDK."""
+"""Pandora Qwen3-1.7B on-device PNPU LanguageModel SDK."""
 
 from __future__ import annotations
 
@@ -26,9 +26,9 @@ from ._native import (
     raise_for_status,
     take_string,
 )
-from ._runtime import CpuOptions, QnnOptions, Runtime, RuntimeNativeError
+from ._runtime import CpuOptions, PnpuOptions, Runtime, RuntimeNativeError
 
-__version__ = "1.3.0"
+__version__ = "2.0.0"
 
 __all__ = [
     "__version__",
@@ -39,7 +39,7 @@ __all__ = [
     "TokenCount",
     "Runtime",
     "CpuOptions",
-    "QnnOptions",
+    "PnpuOptions",
     "RuntimeNativeError",
     "Qwen3Error",
     "InputError",
@@ -244,6 +244,27 @@ class DynamicCache:
             pass
 
 
+def _normalize_tool_calls(raw: Any) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for item in raw or []:
+        if not isinstance(item, Mapping):
+            continue
+        if "function" in item and isinstance(item["function"], Mapping):
+            fn = item["function"]
+            out.append({
+                "id": str(item.get("id", "")),
+                "name": str(fn.get("name", "")),
+                "arguments": str(fn.get("arguments", "")),
+            })
+        else:
+            out.append({
+                "id": str(item.get("id", "")),
+                "name": str(item.get("name", "")),
+                "arguments": str(item.get("arguments", "")),
+            })
+    return out
+
+
 class _GenerationStream:
     """Context-managed streaming iterator returned by LanguageModel.generate_stream."""
 
@@ -283,7 +304,7 @@ class _GenerationStream:
                     audio=None,
                     finish_reason=res_d.get("finish_reason", "stop"),
                     statistics=dict(res_d.get("statistics", {})),
-                    tool_calls=list(res_d.get("tool_calls") or []),
+                    tool_calls=_normalize_tool_calls(res_d.get("tool_calls")),
                 )
                 yield GenerationUpdate(
                     delta="",
@@ -357,6 +378,7 @@ def _build_request_payload(
     presence_penalty: Optional[float] = None,
     frequency_penalty: Optional[float] = None,
     seed: Optional[int] = None,
+    prefill_error_threshold: Optional[int] = None,
     thinking: bool = False,
     return_audio: bool = False,
     tools: Optional[Sequence[Mapping[str, Any]]] = None,
@@ -389,6 +411,8 @@ def _build_request_payload(
         payload["frequency_penalty"] = frequency_penalty
     if seed is not None:
         payload["seed"] = seed
+    if prefill_error_threshold is not None:
+        payload["prefill_error_threshold"] = prefill_error_threshold
     if tools is not None:
         payload["tools"] = list(tools) if isinstance(tools, (list, tuple)) else tools
     if tool_choice is not None:
@@ -403,7 +427,7 @@ def _build_request_payload(
 
 
 class LanguageModel:
-    """Qwen3-1.7B on-device NPU language model."""
+    """Qwen3-1.7B on-device PNPU language model."""
 
     def __init__(
         self,
@@ -420,26 +444,59 @@ class LanguageModel:
     @classmethod
     def from_pretrained(
         cls,
-        model_dir: str | Path,
+        model_file: str | Path,
         *,
+        context_length: str | int = "auto",
+        kv_cache_type: str = "auto",
         runtime: Optional[Runtime] = None,
         max_concurrency: int = 1,
         async_init: bool = True,
+        load_threads: int = 3,
     ) -> LanguageModel:
+        if not isinstance(model_file, (str, os.PathLike)) or not os.fspath(model_file):
+            raise InputError(
+                "model_file must be a non-empty path to an encrypted .pnpu model file "
+                "(e.g. models/targets/pnpu/Qwen3-1.7B-Q4_K_M.pnpu)"
+            )
+
+        if runtime is not None:
+            if not isinstance(runtime, Runtime):
+                raise InputError("runtime must be a Runtime instance or None")
+            rt_kind = getattr(runtime, "_backend_kind", None)
+            if rt_kind == "qnn":
+                raise UnsupportedFeatureError(
+                    "QnnOptions is not supported by this PNPU SDK; pass PnpuOptions or default Runtime()"
+                )
+
         if isinstance(max_concurrency, bool) or not isinstance(max_concurrency, int) or max_concurrency <= 0:
             raise InputError("max_concurrency must be a positive integer")
         if not isinstance(async_init, bool):
             raise InputError("async_init must be a bool")
-        if not model_dir:
-            raise InputError("model_dir must not be empty")
+        if isinstance(load_threads, bool) or not isinstance(load_threads, int) or not (1 <= load_threads <= 32):
+            raise InputError("load_threads must be an integer in [1, 32]")
+        if context_length != "auto":
+            if isinstance(context_length, bool) or not isinstance(context_length, int) or not (
+                512 <= context_length <= 131072
+            ):
+                raise InputError('context_length must be "auto" or an integer >= 512')
+        if not isinstance(kv_cache_type, str) or kv_cache_type not in ("auto", "q8_0", "f16"):
+            raise InputError('kv_cache_type must be "auto", "q8_0", or "f16"')
+
+        opts_dict: dict[str, Any] = {
+            "model_file": os.fspath(model_file),
+            "context_length": context_length,
+            "kv_cache_type": kv_cache_type,
+            "max_concurrency": max_concurrency,
+            "async_init": async_init,
+            "load_threads": load_threads,
+        }
+
         rt_handle = _extract_runtime_handle(runtime)
         lib = get_lib()
         out = ctypes.c_void_p()
-        opts = json.dumps(
-            {"max_concurrency": max_concurrency, "async_init": async_init}
-        ).encode("utf-8")
+        opts = json.dumps(opts_dict).encode("utf-8")
         st = lib.pandora_qwen3_1_7b_model_open_json(
-            os.fspath(model_dir).encode("utf-8"),
+            None,
             rt_handle,
             opts,
             ctypes.byref(out),
@@ -453,6 +510,12 @@ class LanguageModel:
         if os.getpid() != self._pid:
             raise InputError("LanguageModel cannot be used across fork()")
         return self._handle
+
+    def _validate_prefill_error_threshold(self, value: Optional[int]) -> None:
+        if value is None:
+            return
+        if isinstance(value, bool) or not isinstance(value, int) or not (0 <= value <= 99):
+            raise InputError("prefill_error_threshold must be an integer in [0, 99]")
 
     @property
     def max_concurrency(self) -> int:
@@ -526,6 +589,7 @@ class LanguageModel:
         presence_penalty: Optional[float] = None,
         frequency_penalty: Optional[float] = None,
         seed: Optional[int] = None,
+        prefill_error_threshold: Optional[int] = None,
         thinking: bool = False,
         return_audio: bool = False,
         past_key_values: Optional[DynamicCache] = None,
@@ -535,6 +599,7 @@ class LanguageModel:
         response_format: Optional[Mapping[str, Any]] = None,
     ) -> GenerationResult:
         handle = self._require_open()
+        self._validate_prefill_error_threshold(prefill_error_threshold)
         cache_handle = ctypes.c_void_p(0)
         if past_key_values is not None:
             if not isinstance(past_key_values, DynamicCache):
@@ -551,6 +616,7 @@ class LanguageModel:
             presence_penalty=presence_penalty,
             frequency_penalty=frequency_penalty,
             seed=seed,
+            prefill_error_threshold=prefill_error_threshold,
             thinking=thinking,
             return_audio=return_audio,
             tools=tools,
@@ -571,7 +637,7 @@ class LanguageModel:
             audio=None,
             finish_reason=data.get("finish_reason", "stop"),
             statistics=dict(data.get("statistics", {})),
-            tool_calls=list(data.get("tool_calls") or []),
+            tool_calls=_normalize_tool_calls(data.get("tool_calls")),
         )
 
     def generate_stream(
@@ -587,6 +653,7 @@ class LanguageModel:
         presence_penalty: Optional[float] = None,
         frequency_penalty: Optional[float] = None,
         seed: Optional[int] = None,
+        prefill_error_threshold: Optional[int] = None,
         thinking: bool = False,
         return_audio: bool = False,
         past_key_values: Optional[DynamicCache] = None,
@@ -596,6 +663,7 @@ class LanguageModel:
         response_format: Optional[Mapping[str, Any]] = None,
     ) -> _GenerationStream:
         handle = self._require_open()
+        self._validate_prefill_error_threshold(prefill_error_threshold)
         cache_handle = ctypes.c_void_p(0)
         if past_key_values is not None:
             if not isinstance(past_key_values, DynamicCache):
@@ -612,6 +680,7 @@ class LanguageModel:
             presence_penalty=presence_penalty,
             frequency_penalty=frequency_penalty,
             seed=seed,
+            prefill_error_threshold=prefill_error_threshold,
             thinking=thinking,
             return_audio=return_audio,
             tools=tools,

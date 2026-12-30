@@ -1,11 +1,15 @@
-"""Single-instance multi-stream concurrent chat with isolated DynamicCache sessions."""
+"""Single-instance multi-stream concurrent chat with isolated DynamicCache sessions.
+
+Usage:
+  python examples/python/03_concurrency.py
+"""
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from pandora_qwen3_1_7b import DynamicCache, LanguageModel
 
-MODEL_DIR = "models"
+MODEL_FILE = "models/targets/pnpu/Qwen3-1.7B-Q4_K_M.pnpu"
 PROMPTS = [
     ("Alice", "My favorite color is cobalt blue. Reply in one short sentence."),
     ("Bob", "My favorite city is Kyoto. Reply in one short sentence."),
@@ -61,7 +65,7 @@ def run_session(
 
 def main() -> None:
     print_lock = threading.Lock()
-    with LanguageModel.from_pretrained(MODEL_DIR, max_concurrency=2) as model:
+    with LanguageModel.from_pretrained(MODEL_FILE, max_concurrency=2) as model:
         with ThreadPoolExecutor(max_workers=2) as pool:
             futs = [
                 pool.submit(

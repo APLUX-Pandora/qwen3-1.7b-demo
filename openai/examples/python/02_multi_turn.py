@@ -1,9 +1,9 @@
 """Persistent multi-turn conversation, /context inspection, and explicit /reset.
 
 Usage:
-  python openai/examples/python/05_multi_turn.py               # create, chat 2 turns, demo /reset, print id
-  python openai/examples/python/05_multi_turn.py <conv_id>     # resume saved conversation (even after restart)
-  python openai/examples/python/05_multi_turn.py --delete <id> # delete saved conversation
+  python openai/examples/python/02_multi_turn.py               # create, chat 2 turns, demo /reset, print id
+  python openai/examples/python/02_multi_turn.py <conv_id>     # resume saved conversation (even after restart)
+  python openai/examples/python/02_multi_turn.py --delete <id> # delete saved conversation
 """
 
 import argparse

@@ -1,9 +1,9 @@
-"""Streaming text chat with optional thinking mode and opt-in async_init.
+"""Streaming text chat with optional thinking mode and async_init control.
 
 Usage:
-  python examples/python/01_text_chat.py               # non-thinking streaming chat
-  python examples/python/01_text_chat.py --thinking    # reasoning mode (thinking=True)
-  python examples/python/01_text_chat.py --async-init  # faster multi-shard loading
+  python examples/python/01_text_chat.py                 # non-thinking streaming chat (async_init=True)
+  python examples/python/01_text_chat.py --thinking      # reasoning mode (thinking=True)
+  python examples/python/01_text_chat.py --no-async-init # disable parallel initialization
 """
 
 import argparse
@@ -11,7 +11,7 @@ import time
 
 from pandora_qwen3_1_7b import LanguageModel
 
-MODEL_DIR = "models"
+MODEL_FILE = "models/targets/pnpu/Qwen3-1.7B-Q4_K_M.pnpu"
 PROMPT = "Explain in two sentences why on-device NPU inference improves privacy and latency."
 THINKING_PROMPT = "A train travels 180 km in 2 hours and 15 minutes. What is its average speed in km/h?"
 
@@ -21,16 +21,17 @@ def main() -> None:
     parser.add_argument("--thinking", action="store_true", help="Enable thinking mode.")
     parser.add_argument(
         "--async-init",
-        action="store_true",
-        help="Enable opt-in asynchronous multi-shard initialization (default: False).",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable parallel initialization (default: True; pass --no-async-init to disable).",
     )
     args = parser.parse_args()
 
     t0 = time.perf_counter()
-    # Pass async_init=True to accelerate multi-shard model loading (default: False).
-    with LanguageModel.from_pretrained(MODEL_DIR, async_init=args.async_init) as model:
+    # Parallel initialization is enabled by default (async_init=True).
+    with LanguageModel.from_pretrained(MODEL_FILE, async_init=args.async_init) as model:
         load_ms = (time.perf_counter() - t0) * 1000.0
-        if args.async_init:
+        if not args.async_init:
             print(f"async_init: {model.capabilities['async_init']} (load_ms: {load_ms:.1f})")
 
         if args.thinking:

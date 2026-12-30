@@ -4,6 +4,7 @@ include RUNTIME_API.md
 include NOTICE
 include SHA256SUMS
 recursive-include include *
-recursive-include lib *
+include lib/libpandora_qwen3_1_7b.so*
+recursive-include lib/pnpu *
 recursive-include wheels *.whl
 recursive-include LICENSES *

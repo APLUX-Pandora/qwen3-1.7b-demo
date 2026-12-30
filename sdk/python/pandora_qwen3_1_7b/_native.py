@@ -86,16 +86,16 @@ def raise_for_status(status: int, message: str) -> None:
 def _find_library() -> Path:
     here = Path(__file__).resolve().parent
     candidates = [
-        here / "_lib" / "libpandora_qwen3_1_7b.so.1",
-        here.parent.parent / "lib" / "libpandora_qwen3_1_7b.so.1",
+        here / "_lib" / "libpandora_qwen3_1_7b.so.2",
+        here.parent.parent / "lib" / "libpandora_qwen3_1_7b.so.2",
         here.parent.parent / "lib" / "libpandora_qwen3_1_7b.so",
-        here / "libpandora_qwen3_1_7b.so.1",
+        here / "libpandora_qwen3_1_7b.so.2",
     ]
     for path in candidates:
         if path.is_file():
             return path
     raise ResourceError(
-        "could not locate libpandora_qwen3_1_7b.so.1; searched: "
+        "could not locate libpandora_qwen3_1_7b.so.2; searched: "
         + ", ".join(str(p) for p in candidates)
     )
 

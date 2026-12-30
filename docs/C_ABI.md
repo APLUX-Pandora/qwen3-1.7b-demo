@@ -1,10 +1,10 @@
 # C ABI
 
-`sdk/include/pandora_qwen3_1_7b.h` · `sdk/lib/libpandora_qwen3_1_7b.so` · On-device Qwen3-1.7B language model C API for Qualcomm NPU.
+`sdk/include/pandora_qwen3_1_7b.h` · `sdk/lib/libpandora_qwen3_1_7b.so` · On-device Qwen3-1.7B language model C API for Qualcomm NPU (PNPU).
 
 ## Build and link
 
-From the Demo root, compile against the shipped header and library; the library carries its QNN runtime:
+First install the bundled `pandora-runtime` wheel (see [SDK install](../sdk/README.md#install)). Then from the Demo root, compile against the shipped header and library (which statically merges the PNPU runtime and loads Hexagon DSP skels from `sdk/lib/pnpu/`):
 
 ```bash
 runtime_dir=$(python -c "import pathlib,pandora_runtime; print(pathlib.Path(pandora_runtime.__file__).parent)")
@@ -14,7 +14,7 @@ cc -std=c99 -I sdk/include your_app.c -L sdk/lib -L"$runtime_dir" -Wl,--no-as-ne
 ## Lifecycle
 
 ```text
-pandora_qwen3_1_7b_model_open
+pandora_qwen3_1_7b_model_open / pandora_qwen3_1_7b_model_open_json
   -> [optional] pandora_qwen3_1_7b_cache_create / cache_load
   -> pandora_qwen3_1_7b_generate_json
      OR pandora_qwen3_1_7b_request_submit_v2 (structured event callback)
@@ -26,7 +26,14 @@ pandora_qwen3_1_7b_model_open
 
 Failed generation calls leave the model handle usable for subsequent requests. Close all streams and caches before closing the model.
 
-`pandora_qwen3_1_7b_model_open` enables in-memory asynchronous multi-shard initialization by default (`"async_init": true`). `pandora_qwen3_1_7b_model_open_json` accepts an optional JSON object string (`NULL` or `"{}"`) with `"max_concurrency"` (positive integer, default `1`) and `"async_init"` (boolean, default `true`; pass `false` to opt out; non-boolean values return `PANDORA_QWEN3_1_7B_ERR_INVALID_ARGUMENT`). `pandora_qwen3_1_7b_model_capabilities_json` reports the active `"async_init"` boolean.
+`pandora_qwen3_1_7b_model_open(model_file, runtime, max_concurrency, out_model)` opens an encrypted `.pnpu` model with default PNPU options (`async_init=true`, `load_threads=3`, `context_length="auto"`, `kv_cache_type="auto"`). `pandora_qwen3_1_7b_model_open_json(model_file, runtime, options_json, out_model)` accepts an optional JSON object string with:
+
+- `"model_file"`: path to encrypted `.pnpu` file (may also be passed in the `model_file` argument).
+- `"context_length"`: `"auto"` (8192) or integer in `[512, 131072]`.
+- `"kv_cache_type"`: `"auto"` (`"q8_0"`), `"q8_0"`, or `"f16"`.
+- `"max_concurrency"`: positive integer in `[1, 64]` (default `1`).
+- `"async_init"`: boolean (default `true`; pass `false` to disable parallel initialization; non-boolean returns `PANDORA_QWEN3_1_7B_ERR_INVALID_ARGUMENT`).
+- `"load_threads"`: positive integer in `[1, 32]` (default `3`; forced to `1` when `async_init` is `false`).
 
 ## Functions
 
@@ -35,10 +42,10 @@ Failed generation calls leave the model handle usable for subsequent requests. C
 | `pandora_qwen3_1_7b_version` | Return library version string | `const char*` |
 | `pandora_qwen3_1_7b_last_error` | Return thread-local last error message | `const char*` |
 | `pandora_qwen3_1_7b_free_string` | Free a JSON string allocated by the library | `void` |
-| `pandora_qwen3_1_7b_model_open` | Open a model directory with optional Runtime and concurrency limit | status code |
-| `pandora_qwen3_1_7b_model_open_json` | Open a model directory with JSON options (`max_concurrency`, `async_init`) | status code |
+| `pandora_qwen3_1_7b_model_open` | Open an encrypted `.pnpu` model with optional Runtime and concurrency limit | status code |
+| `pandora_qwen3_1_7b_model_open_json` | Open an encrypted `.pnpu` model with JSON options | status code |
 | `pandora_qwen3_1_7b_model_close` | Close and release a model handle | status code |
-| `pandora_qwen3_1_7b_model_capabilities_json` | Query model capabilities as JSON (`tools`, `parallel_tool_calls`, `tool_format`, `response_format`, `async_init`) | status code |
+| `pandora_qwen3_1_7b_model_capabilities_json` | Query model capabilities as JSON | status code |
 | `pandora_qwen3_1_7b_model_count_tokens_json` | Count prompt tokens (including `tools` overhead) and check context fit | status code |
 | `pandora_qwen3_1_7b_cache_create` | Create an empty KV cache bound to a model | status code |
 | `pandora_qwen3_1_7b_cache_close` | Release a KV cache handle | status code |
@@ -54,11 +61,13 @@ Failed generation calls leave the model handle usable for subsequent requests. C
 | `pandora_qwen3_1_7b_stream_cancel` | Cancel an active stream | status code |
 | `pandora_qwen3_1_7b_stream_close` | Close and release a stream handle | status code |
 
-
-### Tool calling and structured output
+### Request options, tool calling, and structured output
 
 `request_json` for `generate_json`, `stream_start_json`, `request_submit_v2`, and `model_count_tokens_json` supports:
 
+- Sampling parameters: `do_sample`, `temperature`, `top_p`, `top_k`, `repetition_penalty`, `presence_penalty`, `frequency_penalty`, `seed`, `max_new_tokens`.
+- `prefill_error_threshold`: optional integer in `[0, 99]` (default `0`; stateless per request).
+- `thinking`: boolean (default `false`).
 - `tools`: array of OpenAI-format function tool definitions (`{"type": "function", "function": {"name", "description", "parameters"}}`).
 - `tool_choice`: `"auto"`, `"none"`, `"required"`, or `{"type": "function", "function": {"name": "..."}}`.
 - `parallel_tool_calls`: boolean (default `true`; `false` constrains output to at most one tool call).
@@ -77,13 +86,13 @@ Result and event payloads:
 | Code | Meaning | What the caller should do |
 | --- | --- | --- |
 | `PANDORA_QWEN3_1_7B_OK` | Operation succeeded | Read output and free allocated strings |
-| `PANDORA_QWEN3_1_7B_ERR_INVALID_ARGUMENT` | Invalid input or JSON field | Check `last_error()` and fix request parameters |
+| `PANDORA_QWEN3_1_7B_ERR_INVALID_ARGUMENT` | Invalid input, JSON field, or plaintext/tampered `.pnpu` file | Check `last_error()` and fix request parameters or model file |
 | `PANDORA_QWEN3_1_7B_ERR_UNSUPPORTED` | Unsupported feature requested | Disable the unsupported option |
 | `PANDORA_QWEN3_1_7B_ERR_BUSY` | Cache or concurrency slot is busy | Retry later or use a separate cache |
 | `PANDORA_QWEN3_1_7B_ERR_CLOSED` | Handle is already closed | Stop using the closed handle |
 | `PANDORA_QWEN3_1_7B_ERR_RESOURCE` | Missing model file or out of memory | Verify model files and available memory |
 | `PANDORA_QWEN3_1_7B_ERR_AUTHORIZATION` | LMS license verification failed | Run `sudo lms check` |
-| `PANDORA_QWEN3_1_7B_ERR_BACKEND` | NPU / QNN backend execution error | Inspect `last_error()` and check device state |
+| `PANDORA_QWEN3_1_7B_ERR_BACKEND` | NPU execution error | Inspect `last_error()` and check device state |
 | `PANDORA_QWEN3_1_7B_ERR_INTERNAL` | Unexpected internal failure | Report error with `last_error()` message |
 | `PANDORA_QWEN3_1_7B_ERR_CONTEXT_LENGTH_EXCEEDED` | Prompt exceeds usable context window | Trim history or reset cache and retry |
 
@@ -103,7 +112,7 @@ Result and event payloads:
 
 int main(void) {
     pandora_qwen3_1_7b_model_t* model = NULL;
-    if (pandora_qwen3_1_7b_model_open("models", NULL, 1, &model) != PANDORA_QWEN3_1_7B_OK) {
+    if (pandora_qwen3_1_7b_model_open("models/targets/pnpu/Qwen3-1.7B-Q4_K_M.pnpu", NULL, 1, &model) != PANDORA_QWEN3_1_7B_OK) {
         fprintf(stderr, "open failed: %s\n", pandora_qwen3_1_7b_last_error());
         return 1;
     }

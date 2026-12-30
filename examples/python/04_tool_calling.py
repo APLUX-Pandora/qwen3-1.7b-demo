@@ -1,7 +1,7 @@
 """Native tool calling (2-turn DynamicCache loop) and json_schema structured output.
 
 Usage:
-  python examples/python/07_tool_calling.py
+  python examples/python/04_tool_calling.py
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import json
 
 from pandora_qwen3_1_7b import DynamicCache, LanguageModel
 
-MODEL_DIR = "models"
+MODEL_FILE = "models/targets/pnpu/Qwen3-1.7B-Q4_K_M.pnpu"
 
 TOOL_PROMPT = (
     "What is the current weather in Tokyo? Please check using the weather tool."
@@ -70,7 +70,7 @@ def mock_get_weather(city: str, unit: str = "celsius") -> dict[str, object]:
 
 
 def main() -> None:
-    with LanguageModel.from_pretrained(MODEL_DIR) as model:
+    with LanguageModel.from_pretrained(MODEL_FILE) as model:
         print("=== 1. Two-Turn Tool Calling (DynamicCache) ===")
         with DynamicCache() as cache:
             with model.generate_stream(

@@ -1,6 +1,6 @@
 # Runtime
 
-`pandora_qwen3_1_7b` · Hardware settings for advanced use: CPU affinity, QNN performance mode, QNN priority and NPU device.
+`pandora_qwen3_1_7b` · Hardware settings for advanced use: CPU affinity, PNPU performance mode and NPU device selection.
 
 Most applications do not need this page. When you load a model without `runtime=`, or with `runtime=None`, the SDK applies the default settings below. Use a Runtime only to change those settings.
 
@@ -10,7 +10,6 @@ Most applications do not need this page. When you load a model without `runtime=
 | --- | --- |
 | CPU affinity | `"default"`: the SDK's recommended CPUs for the detected SoC |
 | Performance mode | `"burst"` |
-| Priority | `"normal"` |
 | NPU device | `0` |
 
 The recommended CPUs are QCS8625: CPU 2, 3, 7 (`0x8c`); QCS8275: CPU 1, 2, 3 (`0x0e`); all other SoCs, including QCS8550 and QCS9075: CPU 5, 6, 7 (`0xe0`).
@@ -23,22 +22,20 @@ The recommended CPUs are QCS8625: CPU 2, 3, 7 (`0x8c`); QCS8275: CPU 1, 2, 3 (`0
 | `CpuOptions.audio_affinity` | Optional (`None` or `"default"` inherits `affinity`), or a nonempty list of CPU IDs for host audio preprocessing. |
 | `CpuOptions.video_affinity` | Optional (`None` or `"default"` inherits `affinity`), or a nonempty list of CPU IDs for host video preprocessing. |
 | `CpuOptions.vision_affinity` | Optional (`None` or `"default"` inherits `affinity`), or a nonempty list of CPU IDs for host vision/image preprocessing. |
-| `QnnOptions.performance_mode` | One of the performance modes below. |
-| `QnnOptions.priority` | `"low"`, `"normal"`, `"normal_high"` or `"high"`. |
-| `QnnOptions.device_id` | An NPU device ID available on the target, for example `1` for the second NPU on QCS9075. |
+| `PnpuOptions.performance_mode` | One of the PNPU performance modes below (default `"burst"`). |
+| `PnpuOptions.device_id` | Single NPU core ID (`int`, default `0`, or `1` for the second NPU on QCS9075) or a nonempty list of distinct NPU core IDs such as `[0, 1]` for dual-NPU cooperative execution on QCS9075 (IQ9). |
 
 Invalid types or values raise an error when the Runtime is created. Unsupported settings, missing CPUs and unavailable devices raise an error; the SDK never ignores, narrows or replaces a setting silently. Settings are fixed for the lifetime of a Runtime.
 
 ## Performance modes
 
-| Mode | RPC polling |
+| Mode | Polling |
 | --- | --- |
 | `"burst"`, `"sustained_high_performance"`, `"high_performance"` | On |
 | `"balanced"`, `"low_balanced"` | Off |
-| `"high_power_saver"`, `"power_saver"`, `"low_power_saver"`, `"extreme_power_saver"` | Off |
-| `"system_settings"` | Off; the system manages performance |
+| `"high_power_saver"`, `"power_saver"`, `"low_power_saver"` | Off |
 
-The modes are listed from highest performance to lowest power. The SDK applies the RPC settings recommended by QNN for each mode; they are not user options.
+The modes are listed from highest performance to lowest power.
 
 ## Supported by this SDK
 
@@ -48,19 +45,29 @@ The modes are listed from highest performance to lowest power. The SDK applies t
 | `CpuOptions.audio_affinity` | All values above (validated by Runtime; unused by this text-only model) |
 | `CpuOptions.video_affinity` | All values above (validated by Runtime; unused by this text-only model) |
 | `CpuOptions.vision_affinity` | All values above (validated by Runtime; unused by this text-only model) |
-| `QnnOptions.performance_mode` | All values above |
-| `QnnOptions.priority` | All values above |
-| `QnnOptions.device_id` | All values above |
+| `PnpuOptions.performance_mode` | `burst`, `sustained_high_performance`, `high_performance`, `balanced`, `low_balanced`, `high_power_saver`, `power_saver`, `low_power_saver` (`extreme_power_saver` and `system_settings` raise `UnsupportedFeatureError`) |
+| `PnpuOptions.device_id` | Single core (`0` or `1`) or multi-core list (`[0, 1]` on dual-NPU QCS9075); unavailable cores raise `UnsupportedFeatureError` |
 
 ## Usage
 
 ```python
-from pandora_qwen3_1_7b import LanguageModel, Runtime, CpuOptions, QnnOptions
+from pandora_qwen3_1_7b import LanguageModel, Runtime, CpuOptions, PnpuOptions
 
-with Runtime(cpu=CpuOptions(affinity=[1, 2, 3]),
-             qnn=QnnOptions(performance_mode="balanced", device_id=0)) as runtime:
-    with LanguageModel.from_pretrained("models", runtime=runtime) as model:
-        result = model.generate([{"role": "user", "content": "Hello!"}])
+with Runtime(
+    cpu=CpuOptions(affinity="default"),
+    pnpu=PnpuOptions(performance_mode="burst", device_id=0),
+) as runtime:
+    with LanguageModel.from_pretrained(
+        "models/targets/pnpu/Qwen3-1.7B-Q4_K_M.pnpu",
+        runtime=runtime,
+    ) as model:
+        result = model.generate(
+            [{"role": "user", "content": "Hello!"}],
+            do_sample=True,
+            temperature=0.7,
+            top_p=0.8,
+            top_k=20,
+        )
     print(runtime.status())
 ```
 
@@ -76,7 +83,8 @@ with Runtime(cpu=CpuOptions(affinity=[1, 2, 3]),
 | `audio_cpu_affinity`, `audio_cpu_mask` | Audio preprocessing affinity and resolved CPU mask (equals `cpu_mask` when `"default"`) |
 | `video_cpu_affinity`, `video_cpu_mask` | Video preprocessing affinity and resolved CPU mask (equals `cpu_mask` when `"default"`) |
 | `vision_cpu_affinity`, `vision_cpu_mask` | Vision/image preprocessing affinity and resolved CPU mask (equals `cpu_mask` when `"default"`) |
-| `performance_mode`, `priority`, `device_id` | Submitted QNN settings |
+| `performance_mode`, `device_id` | Submitted PNPU settings |
+| `device_ids` | Submitted ascending NPU device list (e.g. `[0]` or `[0, 1]`) |
 | `rpc_control_latency_us`, `rpc_polling_time_us` | Submitted RPC settings |
 
 ## Lifecycle
