@@ -12,10 +12,10 @@ A single encrypted `.pnpu` package works across all supported SoCs (QCS6490 is n
 
 | SoC | Target folder | Variants |
 | --- | --- | --- |
-| QCS8550 | `targets/pnpu` | `Qwen3-1.7B-Q4_K_M.pnpu` |
-| QCS9075 | `targets/pnpu` | `Qwen3-1.7B-Q4_K_M.pnpu` |
-| QCS8625 | `targets/pnpu` | `Qwen3-1.7B-Q4_K_M.pnpu` |
-| QCS8275 | `targets/pnpu` | `Qwen3-1.7B-Q4_K_M.pnpu` |
+| QCS8550 | `targets/pnpu` | `Qwen3-1.7B-Q4_K_M.pnpu`, `Qwen3-1.7B-Q4_0.pnpu` |
+| QCS9075 | `targets/pnpu` | `Qwen3-1.7B-Q4_K_M.pnpu`, `Qwen3-1.7B-Q4_0.pnpu` |
+| QCS8625 | `targets/pnpu` | `Qwen3-1.7B-Q4_K_M.pnpu`, `Qwen3-1.7B-Q4_0.pnpu` |
+| QCS8275 | `targets/pnpu` | `Qwen3-1.7B-Q4_K_M.pnpu`, `Qwen3-1.7B-Q4_0.pnpu` |
 
 ## Download
 
@@ -39,7 +39,8 @@ After the download, `models/` looks like this:
 models/
 └── targets/
     └── pnpu/
-        └── Qwen3-1.7B-Q4_K_M.pnpu
+        ├── Qwen3-1.7B-Q4_K_M.pnpu   # recommended
+        └── Qwen3-1.7B-Q4_0.pnpu     # optional (faster, smaller)
 ```
 
 `hf download` verifies each large file's checksum. Pass the explicit `.pnpu` file path when loading the model.
@@ -51,6 +52,7 @@ The SDK uses self-contained, fully encrypted `.pnpu` packages bound to live Aidl
 | Variant | File | Size |
 | --- | --- | --- |
 | `Q4_K_M` (recommended) | `targets/pnpu/Qwen3-1.7B-Q4_K_M.pnpu` | ~1.03 GiB |
+| `Q4_0` (faster, smaller) | `targets/pnpu/Qwen3-1.7B-Q4_0.pnpu` | ~0.99 GiB |
 
 Pass the explicit file path when loading:
 - Python SDK: `LanguageModel.from_pretrained("models/targets/pnpu/Qwen3-1.7B-Q4_K_M.pnpu")`

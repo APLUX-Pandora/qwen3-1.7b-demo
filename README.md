@@ -63,6 +63,7 @@ Available `.pnpu` variants under `targets/pnpu/` (see [Model setup](docs/MODEL_S
 | Variant | File | Size |
 | --- | --- | --- |
 | `Q4_K_M` (recommended) | `models/targets/pnpu/Qwen3-1.7B-Q4_K_M.pnpu` | ~1.03 GiB |
+| `Q4_0` (faster, smaller) | `models/targets/pnpu/Qwen3-1.7B-Q4_0.pnpu` | ~0.99 GiB |
 
 ## 3. Run the Web Demo
 
